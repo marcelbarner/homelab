@@ -15,7 +15,9 @@ Die Wrapper hier ergänzen sie um zusätzliche Anforderungen.
 
 ## Übersicht
 
-Noch keine Scripts vorhanden.
+| Anwendung | Ergänzungen zum Community Script |
+| --- | --- |
+| [Paperless-ngx](apps/paperless-ngx/README.md) | Scanner-Freigabe (SMB), deutsche OCR, Office- und E-Mail-Import |
 
 ## Hinweis
 
