@@ -1,0 +1,6 @@
+.env
+*.env
+*.key
+*.pem
+.code-review-graph/
+.claude/settings.local.json
