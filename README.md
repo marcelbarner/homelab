@@ -18,7 +18,7 @@ Container für die zusätzlichen Anforderungen.
 
 | Anwendung | Ergänzungen zum Community Script |
 | --- | --- |
-| [Paperless-ngx](apps/paperless-ngx/README.md) | Scanner-Freigabe (SMB), deutsche OCR, Office- und E-Mail-Import |
+| [Paperless-ngx](apps/paperless-ngx/README.md) | Scanner-Freigabe (SMB) |
 
 ## Hinweis
 
