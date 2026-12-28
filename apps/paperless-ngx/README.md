@@ -16,10 +16,10 @@ und ergänzt um:
 
 ## Installation
 
-`install.sh` auf den Proxmox-Host kopieren (oder das Repo klonen) und starten:
+In der Shell des Proxmox-Hosts:
 
 ```bash
-bash install.sh
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/paperless-ngx/install.sh)"
 ```
 
 Zuerst läuft der gewohnte Dialog des Community Scripts, danach die Erweiterung.
@@ -28,7 +28,7 @@ Bereits vorhandenen Paperless-Container erweitern (`nesting` und `keyctl` müsse
 aktiv sein):
 
 ```bash
-bash install.sh --ctid 105
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/paperless-ngx/install.sh)" -- --ctid 105
 ```
 
 ## Zugangsdaten
@@ -59,7 +59,10 @@ Gib dem Container im Router eine feste IP, sonst verliert der Scanner sein Ziel.
 ## Parameter
 
 Als Umgebungsvariablen vor dem Aufruf setzen, z. B.
-`SCAN_USER=drucker bash install.sh`.
+
+```bash
+SCAN_USER=drucker bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/paperless-ngx/install.sh)"
+```
 
 | Variable | Default |
 | --- | --- |
@@ -90,8 +93,8 @@ eigentlich eine VM; halte den Host aktuell, falls Docker nicht startet.
 ## Update
 
 - Paperless: im Container `update` ausführen (Community Script).
-- Tika, Gotenberg und Konfiguration: `bash install.sh --ctid <ctid>` erneut
-  ausführen. Das Scanner-Passwort bleibt erhalten. Neue Versionen über
+- Tika, Gotenberg und Konfiguration: den Aufruf mit
+  `-- --ctid <ctid>` erneut ausführen. Das Scanner-Passwort bleibt erhalten. Neue Versionen über
   `TIKA_IMAGE` und `GOTENBERG_IMAGE` angeben.
 
 Parameter, die vom Default abweichen, beim erneuten Aufruf wieder mitgeben.

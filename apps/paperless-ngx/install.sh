@@ -2,7 +2,8 @@
 #
 # Paperless-ngx on Proxmox VE: runs the community script, then adds an SMB share
 # for scanners, German OCR and Office/e-mail import (Tika + Gotenberg).
-# Run as root on the Proxmox host. See README.md.
+# Run as root on the Proxmox host (see README.md):
+#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/paperless-ngx/install.sh)"
 
 set -euo pipefail
 
@@ -21,7 +22,7 @@ fail() {
 
 usage() {
   cat <<EOF
-Usage: bash install.sh [--ctid <id>]
+Usage: bash -c "\$(curl -fsSL <url of install.sh>)" [-- --ctid <id>]
 
   --ctid <id>   Skip the installation and (re)configure an existing
                 Paperless-ngx container.
