@@ -21,3 +21,7 @@ Noch keine Scripts vorhanden.
 
 Die Scripts laufen in der Regel als `root` auf dem Proxmox-Host.
 Lies sie vor dem Ausführen. Nutzung auf eigene Verantwortung.
+
+## Lizenz
+
+[MIT](LICENSE)
