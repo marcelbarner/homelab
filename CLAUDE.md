@@ -9,10 +9,11 @@ und weitere hilfreiche Scripts.
 1. **Immer zuerst fragen**, ob es zusätzliche Anforderungen gibt, die ein eigenes
    Script um das Community Script nötig machen. Erst danach umsetzen.
 2. Das aktuelle Community Script lesen, bevor ein Wrapper dafür gebaut wird.
-3. Wrapper rufen das Community Script auf, statt es zu kopieren.
-4. Jede Anwendung liegt in `apps/<name>/` mit `install.sh` und `README.md`.
-5. `install.sh` ist eigenständig und per `raw.githubusercontent.com`-URL
-   aufrufbar, wie die Community Scripts.
+3. Das Community Script wird **manuell** ausgeführt. Eigene Scripts rufen es
+   nicht auf und kopieren es nicht.
+4. Jede Anwendung liegt in `apps/<name>/` mit `configure.sh` und `README.md`.
+5. `configure.sh` läuft danach im Container, ist eigenständig und per
+   `raw.githubusercontent.com`-URL aufrufbar.
 
 ## Dokumentation
 

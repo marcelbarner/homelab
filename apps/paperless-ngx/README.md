@@ -1,9 +1,9 @@
 # Paperless-ngx
 
 [Paperless-ngx](https://docs.paperless-ngx.com/) als LXC-Container, installiert
-über das
+mit dem
 [Community Script](https://github.com/community-scripts/ProxmoxVE/blob/main/ct/paperless-ngx.sh)
-und ergänzt um:
+und danach mit `configure.sh` ergänzt um:
 
 - SMB-Freigabe auf den `consume`-Ordner für Scanner, mit generiertem Passwort
 - OCR in Deutsch und Englisch, deutsche Oberfläche für `admin`
@@ -11,24 +11,28 @@ und ergänzt um:
 
 ## Voraussetzungen
 
-- Proxmox VE mit Internetzugang, Ausführung als `root` auf dem Host
-- Rund 4 GB RAM und 24 GB Speicher für den Container
+- Proxmox VE mit Internetzugang
+- Container mit rund 4 GB RAM, 24 GB Speicher sowie den Features `nesting` und
+  `keyctl` (für Docker)
 
-## Installation
+## 1. Container anlegen (Proxmox-Host)
 
-In der Shell des Proxmox-Hosts:
+Das Community Script mit den passenden Ressourcen starten:
 
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/paperless-ngx/install.sh)"
+var_ram=4096 var_disk=24 var_nesting=1 var_keyctl=1 bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/paperless-ngx.sh)"
 ```
 
-Zuerst läuft der gewohnte Dialog des Community Scripts, danach die Erweiterung.
+Netzwerk bei Bedarf im Dialog unter „Advanced“ einstellen oder mitgeben:
+`var_net=192.168.1.50/24 var_gateway=192.168.1.1`, `var_vlan=<id>`,
+`var_brg=<bridge>`.
 
-Bereits vorhandenen Paperless-Container erweitern (`nesting` und `keyctl` müssen
-aktiv sein):
+## 2. Konfigurieren (im Container)
+
+In der Konsole des neuen Containers (oder per `pct enter <ctid>` vom Host):
 
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/paperless-ngx/install.sh)" -- --ctid 105
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/paperless-ngx/configure.sh)"
 ```
 
 ## Zugangsdaten
@@ -41,7 +45,7 @@ Im Container, nur für `root` lesbar:
 | `/root/paperless-ngx.creds` | Login der Weboberfläche (vom Community Script) |
 
 ```bash
-pct exec <ctid> -- cat /root/scanner-smb.creds
+cat /root/scanner-smb.creds
 ```
 
 ## Scanner einrichten
@@ -61,7 +65,7 @@ Gib dem Container im Router eine feste IP, sonst verliert der Scanner sein Ziel.
 Als Umgebungsvariablen vor dem Aufruf setzen, z. B.
 
 ```bash
-SCAN_USER=drucker bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/paperless-ngx/install.sh)"
+SCAN_USER=drucker bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/paperless-ngx/configure.sh)"
 ```
 
 | Variable | Default |
@@ -72,14 +76,10 @@ SCAN_USER=drucker bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcel
 | `UI_LANGUAGE` | `de-de` |
 | `TIKA_IMAGE` | `docker.io/apache/tika:3.3.1.0` |
 | `GOTENBERG_IMAGE` | `docker.io/gotenberg/gotenberg:8.38` |
-| `var_ram` | `4096` (MB) |
-| `var_disk` | `24` (GB) |
-
-Alle weiteren `var_*`-Variablen des Community Scripts funktionieren ebenfalls.
 
 ## Was verändert wird
 
-Im Container, auf dem Host wird nur der Container angelegt:
+Nur innerhalb des Containers:
 
 - Pakete `samba`, `docker.io`, `docker-cli`, `tesseract-ocr-deu`
 - Systembenutzer `scanner` ohne Login-Shell
@@ -93,8 +93,8 @@ eigentlich eine VM; halte den Host aktuell, falls Docker nicht startet.
 ## Update
 
 - Paperless: im Container `update` ausführen (Community Script).
-- Tika, Gotenberg und Konfiguration: den Aufruf mit
-  `-- --ctid <ctid>` erneut ausführen. Das Scanner-Passwort bleibt erhalten. Neue Versionen über
+- Tika, Gotenberg und Konfiguration: `configure.sh`
+  erneut ausführen. Das Scanner-Passwort bleibt erhalten. Neue Versionen über
   `TIKA_IMAGE` und `GOTENBERG_IMAGE` angeben.
 
 Parameter, die vom Default abweichen, beim erneuten Aufruf wieder mitgeben.

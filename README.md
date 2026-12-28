@@ -4,13 +4,14 @@ Scripts und Dokumentation rund um mein Proxmox-Homelab, zum Nachnutzen.
 
 Viele Anwendungen basieren auf den
 [Proxmox VE Community Scripts](https://github.com/community-scripts/ProxmoxVE).
-Die Wrapper hier ergänzen sie um zusätzliche Anforderungen.
+Erst das Community Script ausführen, dann das passende `configure.sh` im
+Container für die zusätzlichen Anforderungen.
 
 ## Aufbau
 
 | Pfad | Inhalt |
 | --- | --- |
-| `apps/<name>/` | Installation einer Anwendung (`install.sh`, `README.md`) |
+| `apps/<name>/` | Konfiguration einer Anwendung (`configure.sh`, `README.md`) |
 | `scripts/` | Sonstige Hilfsscripts |
 
 ## Übersicht

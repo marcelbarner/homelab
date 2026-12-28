@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 #
-# Paperless-ngx on Proxmox VE: runs the community script, then adds an SMB share
+# Configures a Paperless-ngx container created by the community script: SMB share
 # for scanners, German OCR and Office/e-mail import (Tika + Gotenberg).
-# Run as root on the Proxmox host (see README.md):
-#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/paperless-ngx/install.sh)"
+# Run as root INSIDE the container (see README.md):
+#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/paperless-ngx/configure.sh)"
 
 set -euo pipefail
 
-COMMUNITY_SCRIPT_URL="${COMMUNITY_SCRIPT_URL:-https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/paperless-ngx.sh}"
 TIKA_IMAGE="${TIKA_IMAGE:-docker.io/apache/tika:3.3.1.0}"
 GOTENBERG_IMAGE="${GOTENBERG_IMAGE:-docker.io/gotenberg/gotenberg:8.38}"
 SCAN_USER="${SCAN_USER:-scanner}"
@@ -19,46 +18,6 @@ fail() {
   echo "ERROR: $*" >&2
   exit 1
 }
-
-usage() {
-  cat <<EOF
-Usage: bash -c "\$(curl -fsSL <url of install.sh>)" [-- --ctid <id>]
-
-  --ctid <id>   Skip the installation and (re)configure an existing
-                Paperless-ngx container.
-EOF
-}
-
-list_container_ids() {
-  pct list | awk 'NR > 1 { print $1 }' | sort
-}
-
-# Runs the community script and stores the ID of the new container in CTID.
-create_container() {
-  local community_script ids_before new_ids
-
-  community_script="$(curl -fsSL "$COMMUNITY_SCRIPT_URL")" || fail "Could not download the community script."
-  ids_before="$(list_container_ids)"
-
-  # Office import needs more resources, Docker needs nesting and keyctl.
-  var_ram="${var_ram:-4096}" var_disk="${var_disk:-24}" var_nesting=1 var_keyctl=1 \
-    bash -c "$community_script"
-
-  new_ids="$(comm -13 <(echo "$ids_before") <(list_container_ids))"
-  [[ -n "$new_ids" ]] || fail "No new container was created."
-  [[ "$new_ids" != *$'\n'* ]] || fail "Several new containers found. Run again with --ctid <id>."
-  CTID="$new_ids"
-}
-
-check_container() {
-  pct status "$CTID" >/dev/null 2>&1 || fail "Container $CTID does not exist."
-  pct status "$CTID" | grep -q running || pct start "$CTID"
-  pct exec "$CTID" -- test -f /opt/paperless/paperless.conf || fail "Container $CTID has no Paperless-ngx installation."
-  pct config "$CTID" | grep -q '^features:.*nesting=1' ||
-    fail "Container $CTID needs the features nesting=1 and keyctl=1 (Options > Features), then restart it."
-}
-
-# --- The functions below run inside the container ---
 
 set_paperless_option() {
   local key="$1" value="$2" config=/opt/paperless/paperless.conf
@@ -131,7 +90,8 @@ run_service_container() {
 
   docker pull -q "$1" >/dev/null
   docker rm -f "$name" >/dev/null 2>&1 || true
-  docker run -d --name "$name" --restart unless-stopped -p "127.0.0.1:${port}:${port}" "$@" >/dev/null
+  docker run -d --name "$name" --restart unless-stopped -p "127.0.0.1:${port}:${port}" "$@" >/dev/null ||
+    fail "Docker cannot start '$name'. Enable nesting=1 and keyctl=1 for this container (Options > Features)."
 }
 
 wait_for_url() {
@@ -172,52 +132,20 @@ if admin:
 EOF
 }
 
-configure_container() {
+main() {
+  [[ "$EUID" -eq 0 ]] || fail "Run this script as root."
+  [[ -f /opt/paperless/paperless.conf ]] ||
+    fail "No Paperless-ngx found. Run this inside the container, not on the Proxmox host."
+  [[ "$SCAN_USER" =~ ^[a-z_][a-z0-9_-]*$ && "$SCAN_USER" != root ]] || fail "Invalid SCAN_USER."
+  [[ "$SCAN_SHARE" =~ ^[A-Za-z0-9_-]+$ ]] || fail "Invalid SCAN_SHARE."
+
   install_packages
   setup_scanner_share
   setup_office_import
   setup_languages
   systemctl restart paperless-webserver paperless-scheduler paperless-task-queue paperless-consumer
+
+  echo "Done. Scanner credentials: cat /root/scanner-smb.creds"
 }
 
-# --- Host ---
-
-main() {
-  CTID=""
-  case "${1:-}" in
-  "") ;;
-  --ctid)
-    [[ -n "${2:-}" ]] || fail "--ctid needs a container ID."
-    CTID="$2"
-    ;;
-  -h | --help)
-    usage
-    return 0
-    ;;
-  *)
-    usage >&2
-    return 1
-    ;;
-  esac
-
-  command -v pct >/dev/null || fail "Run this script on a Proxmox VE host."
-  [[ "$EUID" -eq 0 ]] || fail "Run this script as root."
-  [[ "$SCAN_USER" =~ ^[a-z_][a-z0-9_-]*$ && "$SCAN_USER" != root ]] || fail "Invalid SCAN_USER."
-  [[ "$SCAN_SHARE" =~ ^[A-Za-z0-9_-]+$ ]] || fail "Invalid SCAN_SHARE."
-
-  [[ -n "$CTID" ]] || create_container
-  check_container
-
-  echo "Configuring container $CTID ..."
-  {
-    echo "set -euo pipefail"
-    declare -p TIKA_IMAGE GOTENBERG_IMAGE SCAN_USER SCAN_SHARE OCR_LANGUAGE UI_LANGUAGE
-    declare -f set_paperless_option install_packages setup_scanner_share run_service_container \
-      wait_for_url setup_office_import setup_languages configure_container
-    echo "configure_container </dev/null"
-  } | pct exec "$CTID" -- bash
-
-  echo "Done. Scanner credentials: pct exec $CTID -- cat /root/scanner-smb.creds"
-}
-
-main "$@"
+main
