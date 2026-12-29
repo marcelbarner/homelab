@@ -8,6 +8,7 @@ und danach mit `configure.sh` ergänzt um:
 - SMB-Freigabe auf den `consume`-Ordner für Scanner, mit generiertem Passwort
 - OCR in Deutsch und Englisch
 - eindeutige Dateinamen, auch für den Export
+- Einlesen von Unterordnern in `consume` (ohne daraus Tags zu erzeugen)
 
 ## Voraussetzungen
 
@@ -102,8 +103,9 @@ SCAN_USER=drucker bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcel
 Nur innerhalb des Containers:
 
 - Pakete `samba` und `tesseract-ocr-deu`
-- `PAPERLESS_OCR_LANGUAGE` und `PAPERLESS_FILENAME_FORMAT` in
-  `/opt/paperless/paperless.conf`, Neustart der Paperless-Dienste
+- `PAPERLESS_OCR_LANGUAGE`, `PAPERLESS_FILENAME_FORMAT` und
+  `PAPERLESS_CONSUMER_RECURSIVE` in `/opt/paperless/paperless.conf`, Neustart der
+  Paperless-Dienste
 - Systembenutzer `scanner` ohne Login-Shell
 - `/etc/samba/smb.conf` wird ersetzt (Original: `smb.conf.orig`)
 - Rechte von `/opt/paperless_data/consume`

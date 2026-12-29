@@ -106,6 +106,11 @@ setup_filename_format() {
   set_paperless_option PAPERLESS_FILENAME_FORMAT "'${FILENAME_FORMAT}'"
 }
 
+setup_consume_subdirectories() {
+  log "Enabling subdirectories in the consume folder"
+  set_paperless_option PAPERLESS_CONSUMER_RECURSIVE true
+}
+
 restart_paperless() {
   log "Restarting Paperless services"
   systemctl restart paperless-webserver paperless-scheduler paperless-task-queue paperless-consumer
@@ -125,6 +130,7 @@ main() {
   setup_scanner_share
   setup_ocr_language
   setup_filename_format
+  setup_consume_subdirectories
   restart_paperless
 
   log "Done. Scanner credentials: cat /root/scanner-smb.creds"
