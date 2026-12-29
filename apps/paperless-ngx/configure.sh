@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Configures a Paperless-ngx container created by the community script:
-# SMB share on the consume folder for scanners and German OCR.
+# SMB share on the consume folder for scanners, German OCR and unique file names.
 # Run as root INSIDE the container (see README.md):
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/paperless-ngx/configure.sh)"
 
@@ -10,6 +10,9 @@ set -Eeuo pipefail
 SCAN_USER="${SCAN_USER:-scanner}"
 SCAN_SHARE="${SCAN_SHARE:-consume}"
 OCR_LANGUAGE="${OCR_LANGUAGE:-deu+eng}"
+# Separate variable: braces cannot be used inside a ${VAR:-default} expansion.
+DEFAULT_FILENAME_FORMAT='{{ owner_username }}_{{ created }}_{{ correspondent }}_{{ title }}_{{ doc_pk }}'
+FILENAME_FORMAT="${FILENAME_FORMAT:-$DEFAULT_FILENAME_FORMAT}"
 
 CURRENT_STEP="Checking prerequisites"
 
@@ -96,6 +99,14 @@ set_paperless_option() {
 setup_ocr_language() {
   log "Setting Paperless OCR language to ${OCR_LANGUAGE}"
   set_paperless_option PAPERLESS_OCR_LANGUAGE "$OCR_LANGUAGE"
+}
+
+setup_filename_format() {
+  log "Setting Paperless filename format to ${FILENAME_FORMAT}"
+  set_paperless_option PAPERLESS_FILENAME_FORMAT "'${FILENAME_FORMAT}'"
+}
+
+restart_paperless() {
   log "Restarting Paperless services"
   systemctl restart paperless-webserver paperless-scheduler paperless-task-queue paperless-consumer
 }
@@ -108,10 +119,13 @@ main() {
     fail "No Paperless-ngx found. Run this inside the container, not on the Proxmox host."
   [[ "$SCAN_USER" =~ ^[a-z_][a-z0-9_-]*$ && "$SCAN_USER" != root ]] || fail "Invalid SCAN_USER."
   [[ "$SCAN_SHARE" =~ ^[A-Za-z0-9_-]+$ ]] || fail "Invalid SCAN_SHARE."
+  [[ "$FILENAME_FORMAT" != *\'* ]] || fail "FILENAME_FORMAT must not contain single quotes."
 
   install_packages
   setup_scanner_share
   setup_ocr_language
+  setup_filename_format
+  restart_paperless
 
   log "Done. Scanner credentials: cat /root/scanner-smb.creds"
 }

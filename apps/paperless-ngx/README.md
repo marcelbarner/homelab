@@ -7,6 +7,7 @@ und danach mit `configure.sh` ergänzt um:
 
 - SMB-Freigabe auf den `consume`-Ordner für Scanner, mit generiertem Passwort
 - OCR in Deutsch und Englisch
+- eindeutige Dateinamen, auch für den Export
 
 ## Voraussetzungen
 
@@ -57,6 +58,30 @@ cat /root/scanner-smb.creds
 
 Gib dem Container im Router eine feste IP, sonst verliert der Scanner sein Ziel.
 
+## Dateinamen und Export
+
+Das Script setzt `PAPERLESS_FILENAME_FORMAT` auf:
+
+```text
+{{ owner_username }}_{{ created }}_{{ correspondent }}_{{ title }}_{{ doc_pk }}
+```
+
+Ergebnis, z. B. `max_2026-03-14_Stadtwerke_Jahresabrechnung_0000042.pdf`. Die ID
+(siebenstellig) macht jeden Namen eindeutig. Fehlt Besitzer oder Korrespondent,
+steht dort `none`.
+
+Export mit diesen Namen (im Container):
+
+```bash
+mkdir -p /opt/paperless_data/export && cd /opt/paperless/src && uv run --no-sync -- python manage.py document_exporter /opt/paperless_data/export --use-filename-format
+```
+
+- Das Format gilt auch für die Ablage unter `/opt/paperless_data/media`. Neue und
+  bearbeitete Dokumente werden automatisch so benannt. Den Bestand benennt
+  `uv run --no-sync -- python manage.py document_renamer` um (in
+  `/opt/paperless/src`, vorher sichern). Für den Export ist das nicht nötig.
+- Ein in Paperless zugewiesener Speicherpfad hat Vorrang vor diesem Format.
+
 ## Parameter
 
 Als Umgebungsvariablen vor dem Aufruf setzen, z. B.
@@ -69,6 +94,7 @@ SCAN_USER=drucker bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcel
 | --- | --- |
 | `SCAN_USER` | `scanner` |
 | `SCAN_SHARE` | `consume` |
+| `FILENAME_FORMAT` | siehe [Dateinamen und Export](#dateinamen-und-export) |
 | `OCR_LANGUAGE` | `deu+eng` (weitere Sprachen brauchen das passende `tesseract-ocr-*`-Paket) |
 
 ## Was verändert wird
@@ -76,8 +102,8 @@ SCAN_USER=drucker bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcel
 Nur innerhalb des Containers:
 
 - Pakete `samba` und `tesseract-ocr-deu`
-- `PAPERLESS_OCR_LANGUAGE` in `/opt/paperless/paperless.conf`, Neustart der
-  Paperless-Dienste
+- `PAPERLESS_OCR_LANGUAGE` und `PAPERLESS_FILENAME_FORMAT` in
+  `/opt/paperless/paperless.conf`, Neustart der Paperless-Dienste
 - Systembenutzer `scanner` ohne Login-Shell
 - `/etc/samba/smb.conf` wird ersetzt (Original: `smb.conf.orig`)
 - Rechte von `/opt/paperless_data/consume`
