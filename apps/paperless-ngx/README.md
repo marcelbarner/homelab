@@ -128,6 +128,83 @@ Nur innerhalb des Containers:
 - Ordner `/opt/paperless_data/export` (nur für `root`)
 - `paperless-export.service` und `.timer` in `/etc/systemd/system`
 
+## Umzug von einer alten Instanz
+
+Für den Wechsel von einem alten Community-Script-Container auf einen neuen, mit
+`export.sh` und `import.sh`.
+
+**Beide Instanzen müssen dieselbe Paperless-Version haben.** Vorher in beiden
+`update` ausführen (alten Container vorher per `pct snapshot <ctid> vorher`
+sichern; von 2.x auf 3.x sind ggf. mehrere Läufe nötig). Der neue Container ist
+angelegt, konfiguriert und enthält noch **keine Dokumente**.
+
+### 1. Exportieren (alter Container)
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/paperless-ngx/export.sh)"
+```
+
+Der Export liegt in `/opt/paperless_migration` und ist als
+`\\<alte-ip>\paperless-export` nur lesbar freigegeben. Zugangsdaten:
+`cat /root/smb-migration.creds`.
+
+### 2. Kopieren
+
+Im neuen Container den Zielordner freigeben
+(siehe [smb-share.sh](../../scripts/README.md#smb-sharesh)):
+
+```bash
+mkdir -p /opt/paperless_data/import && chmod 700 /opt/paperless_data/import
+SHARE_PATH=/opt/paperless_data/import SMB_USER=migration FORCE_USER=root bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/scripts/smb-share.sh)"
+```
+
+Dann den **Inhalt** von `\\<alte-ip>\paperless-export` vollständig nach
+`\\<neue-ip>\import` kopieren. `manifest.json` muss direkt in der Freigabe
+liegen.
+
+### 3. Importieren (neuer Container)
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/paperless-ngx/import.sh)"
+```
+
+Das Script bricht ab, wenn die Instanz schon Dokumente enthält oder die
+Versionen abweichen. Sonst legt es die Datenbank neu an, importiert (inklusive
+Suchindex) und benennt die Dateien nach dem Dateiformat um.
+
+- Benutzer, Passwörter und Einstellungen kommen aus der alten Instanz. Das
+  Passwort in `/root/paperless-ngx.creds` gilt danach nicht mehr.
+- API-Tokens werden nicht exportiert und müssen neu erzeugt werden.
+- Bricht der Import ab, bleiben die Dienste gestoppt. Am einfachsten den neuen
+  Container neu anlegen.
+
+### 4. Aufräumen
+
+Nach Prüfung der Dokumente im neuen Container:
+
+```bash
+REMOVE=yes SHARE_NAME=import bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/scripts/smb-share.sh)"
+rm -rf /opt/paperless_data/import
+```
+
+Im alten Container, falls er weiterlaufen soll, ebenso mit
+`SHARE_NAME=paperless-export` und `rm -rf /opt/paperless_migration`.
+
+### Parameter und Änderungen
+
+| Script | Variable | Default |
+| --- | --- | --- |
+| `export.sh` | `FILENAME_FORMAT` | wie bei [Dateinamen und Export](#dateinamen-und-export) |
+| `export.sh` | `SMB_USER` | `migration` |
+| `import.sh` | `IMPORT_DIR` | `/opt/paperless_data/import` |
+
+- `export.sh` hält während des Exports den Consumer an, legt
+  `/opt/paperless_migration` an und richtet die Freigabe ein (ggf. wird Samba
+  installiert). Die Konfiguration der alten Instanz bleibt unverändert.
+- `import.sh` ersetzt die Datenbank und füllt `media` im neuen Container.
+- Export und Kopie belegen jeweils zusätzlichen Platz in der Größe des
+  Dokumentenbestands, bei Bedarf `pct resize <ctid> rootfs +10G`.
+
 ## Update
 
 - Paperless: im Container `update` ausführen (Community Script).
