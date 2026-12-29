@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Configures a Paperless-ngx container created by the community script:
-# SMB share on the consume folder for scanners, German OCR and unique file names.
+# SMB share on the consume folder for scanners, German OCR, unique file names
+# and a nightly document export.
 # Run as root INSIDE the container (see README.md):
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/paperless-ngx/configure.sh)"
 
@@ -13,6 +14,7 @@ OCR_LANGUAGE="${OCR_LANGUAGE:-deu+eng}"
 # Separate variable: braces cannot be used inside a ${VAR:-default} expansion.
 DEFAULT_FILENAME_FORMAT='{{ owner_username }}_{{ created }}_{{ correspondent }}_{{ title }}_{{ doc_pk }}'
 FILENAME_FORMAT="${FILENAME_FORMAT:-$DEFAULT_FILENAME_FORMAT}"
+EXPORT_TIME="${EXPORT_TIME:-02:00}"
 
 CURRENT_STEP="Checking prerequisites"
 
@@ -111,6 +113,42 @@ setup_consume_subdirectories() {
   set_paperless_option PAPERLESS_CONSUMER_RECURSIVE true
 }
 
+setup_nightly_export() {
+  # Fixed path on purpose: the export deletes unknown files in this directory.
+  local export_dir=/opt/paperless_data/export
+
+  log "Setting up nightly export to ${export_dir} at ${EXPORT_TIME}"
+  # The export contains all documents and account data, so only root may read it.
+  mkdir -p "$export_dir"
+  chmod 700 "$export_dir"
+
+  cat >/etc/systemd/system/paperless-export.service <<EOF
+[Unit]
+Description=Paperless document export
+After=postgresql.service redis.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/paperless/src
+ExecStart=uv run --no-sync -- python manage.py document_exporter ${export_dir} --use-filename-format --delete --no-progress-bar
+EOF
+  cat >/etc/systemd/system/paperless-export.timer <<EOF
+[Unit]
+Description=Nightly Paperless document export
+
+[Timer]
+OnCalendar=*-*-* ${EXPORT_TIME}:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+  systemctl daemon-reload
+  systemctl enable -q paperless-export.timer
+  # Restart so that a changed EXPORT_TIME takes effect on re-runs.
+  systemctl restart paperless-export.timer
+}
+
 restart_paperless() {
   log "Restarting Paperless services"
   systemctl restart paperless-webserver paperless-scheduler paperless-task-queue paperless-consumer
@@ -125,6 +163,7 @@ main() {
   [[ "$SCAN_USER" =~ ^[a-z_][a-z0-9_-]*$ && "$SCAN_USER" != root ]] || fail "Invalid SCAN_USER."
   [[ "$SCAN_SHARE" =~ ^[A-Za-z0-9_-]+$ ]] || fail "Invalid SCAN_SHARE."
   [[ "$FILENAME_FORMAT" != *\'* ]] || fail "FILENAME_FORMAT must not contain single quotes."
+  [[ "$EXPORT_TIME" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || fail "EXPORT_TIME must be HH:MM."
 
   install_packages
   setup_scanner_share
@@ -132,6 +171,7 @@ main() {
   setup_filename_format
   setup_consume_subdirectories
   restart_paperless
+  setup_nightly_export
 
   log "Done. Scanner credentials: cat /root/scanner-smb.creds"
 }

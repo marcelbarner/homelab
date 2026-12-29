@@ -9,6 +9,7 @@ und danach mit `configure.sh` ergänzt um:
 - OCR in Deutsch und Englisch
 - eindeutige Dateinamen, auch für den Export
 - Einlesen von Unterordnern in `consume` (ohne daraus Tags zu erzeugen)
+- nächtlicher Export aller Dokumente
 
 ## Voraussetzungen
 
@@ -71,17 +72,31 @@ Ergebnis, z. B. `max_2026-03-14_Stadtwerke_Jahresabrechnung_0000042.pdf`. Die ID
 (siebenstellig) macht jeden Namen eindeutig. Fehlt Besitzer oder Korrespondent,
 steht dort `none`.
 
-Export mit diesen Namen (im Container):
-
-```bash
-mkdir -p /opt/paperless_data/export && cd /opt/paperless/src && uv run --no-sync -- python manage.py document_exporter /opt/paperless_data/export --use-filename-format
-```
-
 - Das Format gilt auch für die Ablage unter `/opt/paperless_data/media`. Neue und
   bearbeitete Dokumente werden automatisch so benannt. Den Bestand benennt
   `uv run --no-sync -- python manage.py document_renamer` um (in
   `/opt/paperless/src`, vorher sichern). Für den Export ist das nicht nötig.
 - Ein in Paperless zugewiesener Speicherpfad hat Vorrang vor diesem Format.
+
+## Nächtlicher Export
+
+Ein systemd-Timer exportiert täglich um 02:00 Uhr (Zeitzone des Containers) alle
+Dokumente samt Metadaten nach `/opt/paperless_data/export`, mit den Dateinamen
+von oben. Im Container:
+
+```bash
+systemctl start paperless-export              # sofort exportieren
+systemctl list-timers paperless-export.timer  # nächster Lauf
+journalctl -u paperless-export                # Protokoll
+```
+
+- Der Ordner ist ein **Spiegel** des aktuellen Bestands: Was dort nicht zum Export
+  gehört, wird gelöscht, auch in Paperless entfernte Dokumente. Keine eigenen
+  Dateien darin ablegen.
+- Der Export liegt auf derselben Platte wie die Originale und ersetzt kein
+  Backup. Sichere den Ordner oder den Container zusätzlich woandershin.
+- Er belegt zusätzlichen Speicher in der Größenordnung des Dokumentenbestands.
+  Bei Bedarf auf dem Host vergrößern: `pct resize <ctid> rootfs +10G`.
 
 ## Parameter
 
@@ -95,6 +110,7 @@ SCAN_USER=drucker bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcel
 | --- | --- |
 | `SCAN_USER` | `scanner` |
 | `SCAN_SHARE` | `consume` |
+| `EXPORT_TIME` | `02:00` |
 | `FILENAME_FORMAT` | siehe [Dateinamen und Export](#dateinamen-und-export) |
 | `OCR_LANGUAGE` | `deu+eng` (weitere Sprachen brauchen das passende `tesseract-ocr-*`-Paket) |
 
@@ -109,6 +125,8 @@ Nur innerhalb des Containers:
 - Systembenutzer `scanner` ohne Login-Shell
 - `/etc/samba/smb.conf` wird ersetzt (Original: `smb.conf.orig`)
 - Rechte von `/opt/paperless_data/consume`
+- Ordner `/opt/paperless_data/export` (nur für `root`)
+- `paperless-export.service` und `.timer` in `/etc/systemd/system`
 
 ## Update
 
