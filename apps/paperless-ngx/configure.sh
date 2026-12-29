@@ -5,11 +5,18 @@
 # Run as root INSIDE the container (see README.md):
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/paperless-ngx/configure.sh)"
 
-set -euo pipefail
+set -Eeuo pipefail
 
 SCAN_USER="${SCAN_USER:-scanner}"
 SCAN_SHARE="${SCAN_SHARE:-consume}"
 OCR_LANGUAGE="${OCR_LANGUAGE:-deu+eng}"
+
+CURRENT_STEP="Checking prerequisites"
+
+log() {
+  CURRENT_STEP="$*"
+  echo "[$(date +%H:%M:%S)] $*"
+}
 
 fail() {
   echo "ERROR: $*" >&2
@@ -18,7 +25,9 @@ fail() {
 
 install_packages() {
   export DEBIAN_FRONTEND=noninteractive
+  log "Updating package lists"
   apt-get update -qq
+  log "Installing samba and tesseract-ocr-deu (this can take a few minutes)"
   apt-get install -y -qq samba tesseract-ocr-deu >/dev/null
 }
 
@@ -35,10 +44,12 @@ setup_scanner_share() {
     password="$(head -c 512 /dev/urandom | tr -dc 'A-Za-z0-9' | cut -c1-20)"
   fi
 
+  log "Creating scanner user '${SCAN_USER}'"
   id "$SCAN_USER" >/dev/null 2>&1 ||
     useradd --system --no-create-home --shell /usr/sbin/nologin "$SCAN_USER"
   printf '%s\n%s\n' "$password" "$password" | smbpasswd -s -a "$SCAN_USER" >/dev/null
 
+  log "Setting up SMB share '${SCAN_SHARE}' on ${consume_dir}"
   mkdir -p "$consume_dir"
   chown "root:$(id -gn "$SCAN_USER")" "$consume_dir"
   chmod 2770 "$consume_dir"
@@ -62,6 +73,7 @@ EOF
   systemctl enable -q smbd
   systemctl restart smbd
 
+  log "Saving credentials to ${credentials_file}"
   (
     umask 077
     cat >"$credentials_file" <<EOF
@@ -82,11 +94,15 @@ set_paperless_option() {
 }
 
 setup_ocr_language() {
+  log "Setting Paperless OCR language to ${OCR_LANGUAGE}"
   set_paperless_option PAPERLESS_OCR_LANGUAGE "$OCR_LANGUAGE"
+  log "Restarting Paperless services"
   systemctl restart paperless-webserver paperless-scheduler paperless-task-queue paperless-consumer
 }
 
 main() {
+  trap 'echo "ERROR: Failed at step: ${CURRENT_STEP}" >&2' ERR
+
   [[ "$EUID" -eq 0 ]] || fail "Run this script as root."
   [[ -f /opt/paperless/paperless.conf ]] ||
     fail "No Paperless-ngx found. Run this inside the container, not on the Proxmox host."
@@ -97,7 +113,7 @@ main() {
   setup_scanner_share
   setup_ocr_language
 
-  echo "Done. Scanner credentials: cat /root/scanner-smb.creds"
+  log "Done. Scanner credentials: cat /root/scanner-smb.creds"
 }
 
 main
