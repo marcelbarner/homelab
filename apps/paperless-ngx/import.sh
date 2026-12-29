@@ -84,13 +84,17 @@ import_documents() {
 }
 
 main() {
-  trap 'echo "ERROR: Failed at step: ${CURRENT_STEP}" >&2' ERR
+  trap '((BASH_SUBSHELL)) || echo "ERROR: Failed at step: ${CURRENT_STEP}" >&2' ERR
 
   [[ "$EUID" -eq 0 ]] || fail "Run this script as root."
   [[ -f "$CONFIG" && -x "$PYTHON" ]] ||
     fail "No Paperless-ngx found. Run this inside the new container, not on the Proxmox host."
   [[ -f "${IMPORT_DIR}/manifest.json" ]] ||
     fail "No export found: ${IMPORT_DIR}/manifest.json is missing."
+
+  IMPORT_DIR="$(realpath "$IMPORT_DIR")"
+  # Paperless finds paperless.conf relative to the working directory.
+  cd /opt/paperless/src
 
   check_version
   check_instance_is_empty
