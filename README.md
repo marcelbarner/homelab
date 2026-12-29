@@ -20,6 +20,10 @@ Container für die zusätzlichen Anforderungen.
 | --- | --- |
 | [Paperless-ngx](apps/paperless-ngx/README.md) | Scanner-Freigabe (SMB), deutsche OCR, eindeutige Dateinamen, nächtlicher Export |
 
+| Script | Zweck |
+| --- | --- |
+| [smb-share.sh](scripts/README.md#smb-sharesh) | Ordner per SMB freigeben |
+
 ## Hinweis
 
 Die Scripts laufen in der Regel als `root` auf dem Proxmox-Host.
