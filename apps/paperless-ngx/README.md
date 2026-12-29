@@ -76,7 +76,8 @@ steht dort `none`.
   bearbeitete Dokumente werden automatisch so benannt. Den Bestand benennt
   `uv run --no-sync -- python manage.py document_renamer` um (in
   `/opt/paperless/src`, vorher sichern). Für den Export ist das nicht nötig.
-- Ein in Paperless zugewiesener Speicherpfad hat Vorrang vor diesem Format.
+- Ein in Paperless zugewiesener Speicherpfad hat Vorrang vor diesem Format, auch
+  beim nächtlichen Export.
 
 ## Nächtlicher Export
 
@@ -147,6 +148,14 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/mai
 Der Export liegt in `/opt/paperless_migration` und ist als
 `\\<alte-ip>\paperless-export` nur lesbar freigegeben. Zugangsdaten:
 `cat /root/smb-migration.creds`.
+
+Speicherpfade werden für die Dateinamen des Exports ignoriert, bleiben aber in
+Paperless und im Import erhalten. Vor der Freigabe prüft das Script, ob jeder
+Name die Dokument-ID enthält und sich unter Windows eindeutig kopieren lässt,
+sonst bricht es ab.
+
+**Erneut exportiert?** Vor dem Kopieren den Import-Ordner leeren:
+`find /opt/paperless_data/import -mindepth 1 -delete`
 
 ### 2. Kopieren
 
