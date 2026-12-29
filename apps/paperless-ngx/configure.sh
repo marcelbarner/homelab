@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Configures a Paperless-ngx container created by the community script:
-# SMB share on the consume folder for scanners.
+# SMB share on the consume folder for scanners and German OCR.
 # Run as root INSIDE the container (see README.md):
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/paperless-ngx/configure.sh)"
 
@@ -9,6 +9,7 @@ set -euo pipefail
 
 SCAN_USER="${SCAN_USER:-scanner}"
 SCAN_SHARE="${SCAN_SHARE:-consume}"
+OCR_LANGUAGE="${OCR_LANGUAGE:-deu+eng}"
 
 fail() {
   echo "ERROR: $*" >&2
@@ -18,7 +19,7 @@ fail() {
 install_packages() {
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
-  apt-get install -y -qq samba >/dev/null
+  apt-get install -y -qq samba tesseract-ocr-deu >/dev/null
 }
 
 setup_scanner_share() {
@@ -71,6 +72,20 @@ EOF
   )
 }
 
+set_paperless_option() {
+  local key="$1" value="$2" config=/opt/paperless/paperless.conf
+
+  sed -i "/^#\?${key}=/d" "$config"
+  # Make sure the file ends with a newline before appending.
+  [[ -z "$(tail -c 1 "$config")" ]] || echo >>"$config"
+  echo "${key}=${value}" >>"$config"
+}
+
+setup_ocr_language() {
+  set_paperless_option PAPERLESS_OCR_LANGUAGE "$OCR_LANGUAGE"
+  systemctl restart paperless-webserver paperless-scheduler paperless-task-queue paperless-consumer
+}
+
 main() {
   [[ "$EUID" -eq 0 ]] || fail "Run this script as root."
   [[ -f /opt/paperless/paperless.conf ]] ||
@@ -80,6 +95,7 @@ main() {
 
   install_packages
   setup_scanner_share
+  setup_ocr_language
 
   echo "Done. Scanner credentials: cat /root/scanner-smb.creds"
 }

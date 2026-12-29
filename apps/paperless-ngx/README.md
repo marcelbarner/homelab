@@ -3,8 +3,10 @@
 [Paperless-ngx](https://docs.paperless-ngx.com/) als LXC-Container, installiert
 mit dem
 [Community Script](https://github.com/community-scripts/ProxmoxVE/blob/main/ct/paperless-ngx.sh)
-und danach mit `configure.sh` um eine SMB-Freigabe auf den `consume`-Ordner für
-Scanner ergänzt, mit generiertem Passwort.
+und danach mit `configure.sh` ergänzt um:
+
+- SMB-Freigabe auf den `consume`-Ordner für Scanner, mit generiertem Passwort
+- OCR in Deutsch und Englisch
 
 ## Voraussetzungen
 
@@ -67,12 +69,15 @@ SCAN_USER=drucker bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcel
 | --- | --- |
 | `SCAN_USER` | `scanner` |
 | `SCAN_SHARE` | `consume` |
+| `OCR_LANGUAGE` | `deu+eng` (weitere Sprachen brauchen das passende `tesseract-ocr-*`-Paket) |
 
 ## Was verändert wird
 
 Nur innerhalb des Containers:
 
-- Paket `samba`
+- Pakete `samba` und `tesseract-ocr-deu`
+- `PAPERLESS_OCR_LANGUAGE` in `/opt/paperless/paperless.conf`, Neustart der
+  Paperless-Dienste
 - Systembenutzer `scanner` ohne Login-Shell
 - `/etc/samba/smb.conf` wird ersetzt (Original: `smb.conf.orig`)
 - Rechte von `/opt/paperless_data/consume`
@@ -80,7 +85,7 @@ Nur innerhalb des Containers:
 ## Update
 
 - Paperless: im Container `update` ausführen (Community Script).
-- Freigabe: `configure.sh` erneut ausführen. Das Scanner-Passwort bleibt erhalten.
+- Konfiguration: `configure.sh` erneut ausführen. Das Scanner-Passwort bleibt erhalten.
 
 Parameter, die vom Default abweichen, beim erneuten Aufruf wieder mitgeben.
 
