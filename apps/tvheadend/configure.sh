@@ -351,11 +351,15 @@ configure_recorder() {
   [[ -n "$uuid" && -n "$profile" ]] || fail "Default recording profile not found."
 
   # Series/Series-S01E02-Episode.ts, which Jellyfin recognizes.
+  # record 1: series recordings skip episode numbers which are recorded already.
   save_node "$(jq -n --arg uuid "$uuid" --arg profile "$profile" --arg storage "${RECORDINGS_DIR}/tv" '{
     uuid: $uuid,
     profile: $profile,
     storage: $storage,
     charset: "UTF-8",
+    record: 1,
+    "pre-extra-time": 5,
+    "post-extra-time": 5,
     pathname: "$t/$t$-e$-u$n.$x",
     postproc: "/usr/local/bin/tvheadend-postprocess-logged \"%f\" \"%e\" \"%c\""
   }')"

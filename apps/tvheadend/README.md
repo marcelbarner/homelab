@@ -91,7 +91,10 @@ Das Script findet den Container `tvheadend`, nimmt die Adresse des Programmführ
 liefert.
 
 Aufnahmen planst du in der Weboberfläche im Reiter „Electronic Program Guide“,
-ganze Serien mit „Autorec“.
+ganze Serien mit „Autorec“. Eine Folgennummer, die schon aufgenommen wurde,
+wird dabei übersprungen („All: Record if different episode number“, im
+Standard-Aufnahmeprofil). Jede Aufnahme beginnt 5 Minuten früher und endet
+5 Minuten später.
 
 ## Parameter
 
@@ -162,7 +165,8 @@ Im Tvheadend-Container:
 - Pakete `comskip`, `ffmpeg`, `jq`, `socat`, `curl`
 - in Tvheadend: je SAT>IP-Tuner Bind-Adresse, aktiv/inaktiv und ggf. Netzwerk;
   Standard-Aufnahmeprofil (Ablage, Dateiname,
-  Format „pass“, Nachbearbeitung), externes XMLTV-Modul
+  Format „pass“, Nachbearbeitung, Duplikatbehandlung, Vor- und Nachlauf), externes
+  XMLTV-Modul
 - `/etc/tvheadend-homelab.conf`, `/etc/comskip/comskip.ini` (wird nicht
   überschrieben)
 - `/usr/local/bin/tvheadend-postprocess`, `-postprocess-logged`, `-epg-update`
