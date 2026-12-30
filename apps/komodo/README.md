@@ -26,11 +26,12 @@ angebundenen Server.
 Auf dem Proxmox-Host einen Docker-Container anlegen:
 
 ```bash
-var_disk=10 bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/docker.sh)"
+var_hostname=komodo var_disk=10 bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/docker.sh)"
 ```
 
-Unter „Advanced“ den Hostnamen **`komodo`** setzen, daran erkennt `configure.sh`
-den Container. Den Docker-TCP-Socket nicht freigeben (`n`).
+Am Hostnamen `komodo` erkennt `configure.sh` den Container. Den
+Docker-TCP-Socket nicht freigeben (`n`). Feste IP gleich mitgeben:
+`var_net=<ip>/24 var_gateway=<gateway-ip>`.
 
 Dann im Container (`pct enter <ctid>`, die ID zeigt `pct list`) das Addon
 ausführen:
