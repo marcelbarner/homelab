@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# Configures a Komodo container created by the community script: database
-# backups on a host directory, no self-registration, an onboarding key for
-# further Docker servers and a resource sync for the stacks in this repo.
+# Configures a container with Komodo (installed by the community addon): no
+# self-registration, an onboarding key for further Docker servers and a
+# resource sync for the stacks in this repo.
 # Run on the Proxmox host (or inside the container), see README.md:
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/komodo/configure.sh)"
 
@@ -43,26 +43,6 @@ ensure_running() {
   host_fail "Container $1 has no network after ${attempt} attempts."
 }
 
-# ensure_mount <id> <host directory> <path in the container>
-ensure_mount() {
-  local id="$1" source="$2" target="$3" index=0
-  if pct config "$id" | grep -qE "^mp[0-9]+:.*[,]mp=${target}(,|$)"; then
-    host_log "${target} is mounted already"
-    return
-  fi
-  while pct config "$id" | grep -q "^mp${index}:"; do
-    index=$((index + 1))
-  done
-  host_log "Mounting ${source} to ${target} in container ${id}"
-  mkdir -p "$source"
-  # root of an unprivileged container
-  if pct config "$id" | grep -q '^unprivileged: 1'; then
-    chown 100000:100000 "$source"
-  fi
-  pct set "$id" "-mp${index}" "${source},mp=${target}"
-  pct reboot "$id"
-}
-
 # run_inside <id> <app> [NAME=value ...]
 run_inside() {
   local id="$1" app="$2"
@@ -84,14 +64,9 @@ run_on_host() {
   local id="${CTID:-$(container_id komodo)}"
   [[ -n "$id" ]] || host_fail "No container 'komodo'. Run the community script first or pass CTID."
   ensure_running "$id"
-  # Backups stay inside the container unless a host directory is given.
-  if [[ -n "${BACKUP_HOST_DIR:-}" ]]; then
-    ensure_mount "$id" "$BACKUP_HOST_DIR" "${BACKUP_DIR:-/mnt/backups}"
-    ensure_running "$id"
-  fi
 
   local -a variables
-  mapfile -d '' variables < <(forwarded BACKUP_DIR TIMEZONE SYNC_REPO SYNC_BRANCH SYNC_PATH SYNC_NAME \
+  mapfile -d '' variables < <(forwarded TIMEZONE SYNC_REPO SYNC_BRANCH SYNC_PATH SYNC_NAME \
     KOMODO_USER KOMODO_PASSWORD RUN_SYNC)
   run_inside "$id" komodo "${variables[@]}"
   host_log "Komodo: http://$(container_ip "$id"):9120, login: pct exec ${id} -- cat /root/komodo.creds"
@@ -102,7 +77,6 @@ if command -v pct >/dev/null 2>&1; then
   exit
 fi
 
-BACKUP_DIR="${BACKUP_DIR:-/mnt/backups}"
 TIMEZONE="${TIMEZONE:-Europe/Berlin}"
 SYNC_REPO="${SYNC_REPO:-marcelbarner/homelab}"
 SYNC_BRANCH="${SYNC_BRANCH:-main}"
@@ -161,13 +135,10 @@ wait_for_komodo() {
 }
 
 configure_core() {
-  log "Storing database backups in ${BACKUP_DIR}"
-  mkdir -p "$BACKUP_DIR"
-
+  log "Setting the time zone and disabling self-registration"
   # Kept from the first run, so that the original files can be restored.
   [[ -f "${KOMODO_DIR}/core.env.orig" ]] || cp -p "${KOMODO_DIR}/core.env" "${KOMODO_DIR}/core.env.orig"
 
-  set_env "${KOMODO_DIR}/core.env" COMPOSE_KOMODO_BACKUPS_PATH "$BACKUP_DIR"
   set_env "${KOMODO_DIR}/core.env" TZ "$TIMEZONE"
   set_env "${KOMODO_DIR}/core.env" KOMODO_DISABLE_USER_REGISTRATION true
 
@@ -241,7 +212,6 @@ main() {
   [[ "$EUID" -eq 0 ]] || fail "Run this script as root."
   [[ -f "${KOMODO_DIR}/core.env" ]] ||
     fail "No Komodo found. Run this inside the container, not on the Proxmox host."
-  [[ "$BACKUP_DIR" == /* ]] || fail "BACKUP_DIR must be an absolute path."
 
   command -v jq >/dev/null || {
     log "Installing jq"

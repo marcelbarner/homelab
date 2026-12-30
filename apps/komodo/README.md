@@ -7,7 +7,6 @@ und dem
 [Komodo-Addon](https://github.com/community-scripts/ProxmoxVE/blob/main/tools/addon/komodo.sh),
 danach mit `configure.sh` ergänzt um:
 
-- nächtliche Datenbanksicherung, auf Wunsch auf einen Ordner des Hosts
 - keine Selbstregistrierung neuer Benutzer
 - Onboarding-Schlüssel, mit dem sich [Docker-Server](../docker/README.md)
   anmelden
@@ -56,9 +55,6 @@ Das Script findet den Container `komodo` selbst. Oberfläche:
 `http://<komodo-ip>:9120`, Zugangsdaten:
 `pct exec <ctid> -- cat /root/komodo.creds`.
 
-Sollen die Sicherungen auf dem Host liegen, `BACKUP_HOST_DIR=/pfad` voranstellen;
-Ordner und Mount legt das Script an.
-
 ## 3. Docker-Server anbinden
 
 [Docker-Server einrichten](../docker/README.md). Sein Script holt Adresse und
@@ -73,9 +69,7 @@ Umgebungsvariablen vor dem Aufruf:
 | Variable | Default | Bedeutung |
 | --- | --- | --- |
 | `CTID` | Container `komodo` | ID des Containers (nur auf dem Host) |
-| `BACKUP_HOST_DIR` | leer | Host-Ordner für die Sicherungen |
 | `RUN_SYNC` | `no` | `yes` wendet den Sync an und wartet |
-| `BACKUP_DIR` | `/mnt/backups` | Ablage der Sicherungen im Container |
 | `TIMEZONE` | `Europe/Berlin` | Zeitzone für Zeitpläne |
 | `SYNC_REPO` | `marcelbarner/homelab` | öffentliches GitHub-Repo mit den Stacks, leer = kein Sync |
 | `SYNC_BRANCH` | `main` | |
@@ -88,7 +82,7 @@ mitgeben.
 
 ## Was verändert wird
 
-- `/opt/komodo/core.env`: Sicherungspfad, Zeitzone, Registrierung aus
+- `/opt/komodo/core.env`: Zeitzone, Registrierung aus
   (Original: `core.env.orig`), Neustart der Komodo-Container
 - Paket `jq`
 - in Komodo: ein Onboarding-Schlüssel und der Resource Sync
@@ -96,12 +90,8 @@ mitgeben.
 
 ## Sicherung
 
-Komodo sichert seine Datenbank täglich um 01:00 Uhr (Prozedur „Backup Core
-Database“) nach `BACKUP_DIR` im Container; ohne `BACKUP_HOST_DIR` geht die Sicherung mit
-dem Container verloren. Zurückspielen:
-[Anleitung von Komodo](https://komo.do/docs/setup/backup). Die Schlüssel im
-Volume `keys` und `/opt/komodo/*.env` sind nicht enthalten, dafür den Container
-mit Proxmox sichern.
+`configure.sh` richtet keine ein. Komodo legt von sich aus nachts eine
+Datenbanksicherung im Container ab, die mit ihm verloren geht.
 
 ## Updates
 
@@ -116,5 +106,5 @@ mit Proxmox sichern.
 pct stop <ctid> && pct destroy <ctid>
 ```
 
-Sicherungen in einem Host-Ordner bleiben erhalten. Auf den Docker-Servern den Agenten
+Auf den Docker-Servern den Agenten
 [entfernen](../docker/README.md#entfernen).
