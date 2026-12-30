@@ -7,7 +7,7 @@ description = "XMLTV guide for Tvheadend"
 deploy = true
 
 [stack.config]
-server = "docker"
+server = "epg"
 repo = "marcelbarner/homelab"
 branch = "main"
 run_directory = "apps/tvheadend/epg"

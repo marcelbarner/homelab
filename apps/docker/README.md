@@ -18,19 +18,25 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/Proxmo
 
 Den Docker-TCP-Socket **nicht** freigeben (`n`). Die Vorgabe von 4 GB Disk ist
 für mehrere Images knapp, unter „Advanced“ mehr einstellen. Jeder Server braucht
-einen eigenen Hostnamen. Die Stacks dieses Repos erwarten `docker`.
+einen eigenen Hostnamen, er entscheidet, welche Stacks aus
+[`stacks.toml`](../komodo/stacks.toml) dort landen. Für den Programmführer ist das
+`epg`:
+
+```bash
+var_os=debian var_version=13 var_hostname=epg var_disk=10 bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/docker.sh)"
+```
 
 ## 2. Anbinden (Proxmox-Host)
 
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/docker/configure.sh)"
+DOCKER_HOSTNAME=epg bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/docker/configure.sh)"
 ```
 
-Das Script findet die Container `docker` und `komodo`, holt Adresse und
+Das Script findet die Container `epg` und `komodo`, holt Adresse und
 Onboarding-Schlüssel, meldet den Server an und rollt die Stacks aus. Danach
 erscheint er in Komodo unter „Servers“.
 
-Weitere Server: `DOCKER_HOSTNAME=<name>` voranstellen. Im Container selbst
+Ohne `DOCKER_HOSTNAME` sucht es einen Container namens `docker`. Im Container selbst
 gestartet, braucht es `KOMODO_URL` und fragt den Schlüssel verdeckt ab.
 
 ## Parameter

@@ -87,7 +87,7 @@ run_on_host() {
   ensure_mount "$id" "${RECORDINGS_HOST_DIR:-/mnt/homelab/recordings}" "${RECORDINGS_DIR:-/mnt/recordings}"
   ensure_running "$id"
 
-  docker="${DOCKER_CTID:-$(container_id docker)}"
+  docker="${EPG_CTID:-$(container_id epg)}"
   if [[ -z "${EPG_URL+set}" && -n "$docker" ]]; then
     ensure_running "$docker"
     url="http://$(container_ip "$docker"):3000/guide.xml"

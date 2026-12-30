@@ -42,7 +42,8 @@ genug Platz ist. Denselben Ordner kann später ein Jellyfin-Container einhängen
 Die Daten kommen von MagentaTV über
 [iptv-org/epg](https://github.com/iptv-org/epg), ohne Konto. Er läuft als
 [Komodo](../komodo/README.md)-Stack `epg` auf einem
-[Docker-Server](../docker/README.md): beides einrichten und den Sync ausführen.
+eigenen [Docker-Server](../docker/README.md) mit dem Hostnamen `epg`: zuerst
+Komodo, dann diesen Server einrichten.
 
 Nach einigen Minuten liefert `http://<docker-host>:3000/guide.xml` sieben Tage
 Programm, täglich um 02:00 Uhr neu.
@@ -60,7 +61,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/mai
 ```
 
 Das Script findet den Container `tvheadend`, bindet die Aufnahmeplatte ein,
-nimmt die Adresse des Programmführers vom Container `docker` und wartet, bis er
+nimmt die Adresse des Programmführers vom Container `epg` und wartet, bis er
 liefert. Bei Bedarf voranstellen, z. B. `FRITZBOX_HOST=<fritzbox-ip>`.
 
 Der Sendersuchlauf dauert einige Minuten. Meldet das Script, dass er noch läuft,
@@ -79,10 +80,10 @@ gespeichert und gelten beim nächsten Aufruf weiter.
 | --- | --- | --- |
 | `CTID` | Container `tvheadend` | ID des Containers (nur auf dem Host) |
 | `RECORDINGS_HOST_DIR` | `/mnt/homelab/recordings` | Ordner auf dem Host |
-| `DOCKER_CTID` | Container `docker` | dort läuft der Programmführer |
+| `EPG_CTID` | Container `epg` | dort läuft der Programmführer |
 | `FRITZBOX_HOST` | `fritz.box` | IP oder Name der FritzBox |
 | `PLAYLISTS` | `tvhd tvsd` | Senderlisten der FritzBox |
-| `EPG_URL` | vom Container `docker` | XMLTV-Adresse; ohne bleibt nur der Programmführer aus dem Kabel |
+| `EPG_URL` | vom Container `epg` | XMLTV-Adresse; ohne bleibt nur der Programmführer aus dem Kabel |
 | `RECORDINGS_DIR` | `/mnt/recordings` | Ablage im Container |
 | `AD_MODE` | `cut-keep` | siehe [Werbung](#werbung) |
 | `SKIP_CHANNELS` | öffentlich-rechtliche Sender | Regex auf den Sendernamen, diese werden nicht bearbeitet |
