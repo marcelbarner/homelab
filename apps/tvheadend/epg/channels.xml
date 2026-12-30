@@ -24,40 +24,53 @@
   <channel site="web.magentatv.de" site_id="368" lang="de" xmltv_id="RadioBremenFernsehen.de@SD">Radio Bremen TV HD</channel>
   <channel site="web.magentatv.de" site_id="398" lang="de" xmltv_id="SWRFernsehenBadenWurttemberg.de@SD">SWR BW HD</channel>
   <channel site="web.magentatv.de" site_id="404" lang="de" xmltv_id="RTL.de@SD">RTL</channel>
-  <channel site="web.magentatv.de" site_id="404" lang="de" xmltv_id="RTL.de@HD">RTL HD</channel>
   <channel site="web.magentatv.de" site_id="374" lang="de" xmltv_id="ProSieben.de@SD">ProSieben</channel>
   <channel site="web.magentatv.de" site_id="385" lang="de" xmltv_id="VOX.de@SD">VOX</channel>
   <channel site="web.magentatv.de" site_id="381" lang="de" xmltv_id="SAT1.de@SD">SAT.1</channel>
-  <channel site="web.magentatv.de" site_id="381" lang="de" xmltv_id="SAT1.de@HD">SAT.1 HD</channel>
   <channel site="web.magentatv.de" site_id="405" lang="de" xmltv_id="kabeleins.de@SD">kabel eins</channel>
   <channel site="web.magentatv.de" site_id="382" lang="de" xmltv_id="RTLZwei.de@SD">RTLZWEI</channel>
   <channel site="web.magentatv.de" site_id="50" lang="de" xmltv_id="ComedyCentral.de@SD">COMEDY CENTRAL</channel>
-  <channel site="web.magentatv.de" site_id="50" lang="de" xmltv_id="ComedyCentral.de@HD">Comedy Central HD</channel>
   <channel site="web.magentatv.de" site_id="396" lang="de" xmltv_id="ProSiebenMaxx.de@SD">ProSieben MAXX</channel>
   <channel site="web.magentatv.de" site_id="376" lang="de" xmltv_id="ntv.de@SD">ntv</channel>
-  <channel site="web.magentatv.de" site_id="376" lang="de" xmltv_id="ntv.de@HD">ntv HD</channel>
-  <channel site="web.magentatv.de" site_id="395" lang="de" xmltv_id="Nitro.de@SD">NITRO HD</channel>
+  <channel site="web.magentatv.de" site_id="395" lang="de" xmltv_id="Nitro.de@SD">NITRO</channel>
   <channel site="web.magentatv.de" site_id="429" lang="de" xmltv_id="DMAX.de@SD">DMAX</channel>
   <channel site="web.magentatv.de" site_id="573" lang="de" xmltv_id="kabeleinsDoku.de@SD">Kabel Eins Doku</channel>
   <channel site="web.magentatv.de" site_id="403" lang="de" xmltv_id="RTLSuper.de@SD">SUPER RTL</channel>
-  <channel site="web.magentatv.de" site_id="403" lang="de" xmltv_id="RTLSuper.de@HD">SUPER RTL HD</channel>
   <channel site="web.magentatv.de" site_id="542" lang="de" xmltv_id="RTLup.de@SD">RTLup</channel>
-  <channel site="web.magentatv.de" site_id="542" lang="de" xmltv_id="RTLup.de@HD">RTLup HD</channel>
   <channel site="web.magentatv.de" site_id="383" lang="de" xmltv_id="TLC.de@SD">TLC</channel>
   <channel site="web.magentatv.de" site_id="338" lang="de" xmltv_id="SAT1Gold.de@SD">SAT.1 GOLD</channel>
   <channel site="web.magentatv.de" site_id="375" lang="de" xmltv_id="WELT.de@SD">WELT</channel>
-  <channel site="web.magentatv.de" site_id="27" lang="de" xmltv_id="DisneyChannel.de@SD">Disney Channel</channel>
   <channel site="web.magentatv.de" site_id="27" lang="de" xmltv_id="DisneyChannel.de@TV">Disney TV</channel>
   <channel site="web.magentatv.de" site_id="380" lang="de" xmltv_id="sixx.de@SD">sixx</channel>
-  <channel site="web.magentatv.de" site_id="380" lang="de" xmltv_id="sixx.de@HD">sixx HD</channel>
   <channel site="web.magentatv.de" site_id="48" lang="de" xmltv_id="TELE5.de@SD">TELE 5</channel>
-  <channel site="web.magentatv.de" site_id="48" lang="de" xmltv_id="TELE5.de@HD">TELE 5 HD</channel>
   <channel site="web.magentatv.de" site_id="3930" lang="de" xmltv_id="Voxup.de@SD">VOXup</channel>
   <channel site="web.magentatv.de" site_id="401" lang="de" xmltv_id="Sport1.de@SD">SPORT1</channel>
   <channel site="web.magentatv.de" site_id="553" lang="de" xmltv_id="N24Doku.de@SD">N24 Doku</channel>
   <channel site="web.magentatv.de" site_id="25" lang="de" xmltv_id="DeluxeMusic.de@SD">DELUXE MUSIC</channel>
   <channel site="web.magentatv.de" site_id="601" lang="de" xmltv_id="TOGGOplus.de@SD">TOGGO plus</channel>
   <channel site="web.magentatv.de" site_id="389" lang="de" xmltv_id="Eurosport1.fr@France">Eurosport 1</channel>
-  <channel site="web.magentatv.de" site_id="389" lang="de" xmltv_id="Eurosport1.fr@HD">Eurosport 1 HD</channel>
   <channel site="web.magentatv.de" site_id="28" lang="de" xmltv_id="MTV.de@SD">MTV</channel>
+  <channel site="web.magentatv.de" site_id="25" lang="de" xmltv_id="DeluxeMusic.de@HD">DELUXE MUSIC HD</channel>
+  <channel site="web.magentatv.de" site_id="485" lang="de" xmltv_id="BibelTV.de@SD">Bibel TV</channel>
+  <channel site="web.magentatv.de" site_id="485" lang="de" xmltv_id="BibelTV.de@HD">Bibel TV HD</channel>
+  <channel site="web.magentatv.de" site_id="454" lang="de" xmltv_id="BBCNews.uk@Europe">BBC News (eng)</channel>
+  <channel site="web.magentatv.de" site_id="399" lang="de" xmltv_id="CNNInternational.us@MENA">CNN International (eng)</channel>
+  <channel site="web.magentatv.de" site_id="5506" lang="de" xmltv_id="magenta5506">CNBC (eng)</channel>
+  <channel site="web.magentatv.de" site_id="5315" lang="de" xmltv_id="magenta5315">Al Jazeera International (eng)</channel>
+  <channel site="web.magentatv.de" site_id="482" lang="de" xmltv_id="EuronewsGerman.fr@SD">euronews</channel>
+  <channel site="web.magentatv.de" site_id="5176" lang="de" xmltv_id="Channel21.de@HD">Channel21 HD</channel>
+  <channel site="web.magentatv.de" site_id="451" lang="de" xmltv_id="HSE.de@SD">HSE</channel>
+  <channel site="web.magentatv.de" site_id="451" lang="de" xmltv_id="HSE.de@HD">HSE HD</channel>
+  <channel site="web.magentatv.de" site_id="446" lang="de" xmltv_id="QVC.de@SD">QVC</channel>
+  <channel site="web.magentatv.de" site_id="446" lang="de" xmltv_id="QVC.de@HD">QVC HD</channel>
+  <channel site="web.magentatv.de" site_id="6686" lang="de" xmltv_id="magenta6686">QVC ZWEI HD</channel>
+  <channel site="web.magentatv.de" site_id="6685" lang="de" xmltv_id="magenta6685">Juwelo</channel>
+  <channel site="web.magentatv.de" site_id="486" lang="de" xmltv_id="SonnenklarTV.de@SD">sonnenklar.TV</channel>
+  <channel site="web.magentatv.de" site_id="486" lang="de" xmltv_id="SonnenklarTV.de@HD">sonnenklar.TV HD</channel>
+  <channel site="web.magentatv.de" site_id="487" lang="de" xmltv_id="KTV.at@SD">K-TV</channel>
+  <channel site="web.magentatv.de" site_id="578" lang="de" xmltv_id="LTV.de@SD">L-TV</channel>
+  <channel site="web.magentatv.de" site_id="5312" lang="de" xmltv_id="DMF.de@SD">DMF</channel>
+  <channel site="web.magentatv.de" site_id="5172" lang="de" xmltv_id="ShopLC.us@SD">Shop LC</channel>
+  <channel site="web.magentatv.de" site_id="5172" lang="de" xmltv_id="ShopLC.us@HD">Shop LC HD</channel>
+  <channel site="web.magentatv.de" site_id="3583" lang="de" xmltv_id="HGTV.de@SD">HOME &amp; GARDEN TV</channel>
 </channels>
