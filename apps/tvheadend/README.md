@@ -44,19 +44,12 @@ pct reboot <ctid>
 `100000` ist `root` eines unprivilegierten Containers. Denselben Ordner kann
 später ein Jellyfin-Container einhängen.
 
-## 3. Programmführer starten (Docker-Host)
+## 3. Programmführer starten
 
 Die Daten kommen von MagentaTV über
-[iptv-org/epg](https://github.com/iptv-org/epg), ohne Konto. Einen Docker-Host
-gibt es z. B. mit dem
-[Docker Community Script](https://github.com/community-scripts/ProxmoxVE/blob/main/ct/docker.sh).
-
-```bash
-mkdir -p /opt/epg && cd /opt/epg
-base=https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/tvheadend/epg
-curl -fsSLO "$base/compose.yaml" -O "$base/channels.xml"
-docker compose up -d
-```
+[iptv-org/epg](https://github.com/iptv-org/epg), ohne Konto. Er läuft als
+[Komodo](../komodo/README.md)-Stack `epg` auf einem
+[Docker-Server](../docker/README.md): beides einrichten und den Sync ausführen.
 
 Nach einigen Minuten liefert `http://<docker-host>:3000/guide.xml` sieben Tage
 Programm, täglich um 02:00 Uhr neu.
@@ -65,7 +58,7 @@ Programm, täglich um 02:00 Uhr neu.
 Element muss **exakt** dem Sendernamen in Tvheadend entsprechen. Weitere
 `site_id`s stehen in der
 [Senderliste](https://github.com/iptv-org/epg/blob/master/sites/web.magentatv.de/web.magentatv.de.channels.xml).
-Nach Änderungen: `docker compose restart`.
+Änderungen committen und in Komodo den Stack neu ausrollen.
 
 ## 4. Konfigurieren (im Tvheadend-Container)
 
@@ -163,14 +156,14 @@ Programmführer sofort importieren: `systemctl start tvheadend-epg`, Protokoll:
 
 - Tvheadend: im Container `update` ausführen (Community Script).
 - Konfiguration: `configure.sh` erneut ausführen.
-- Programmführer: in `/opt/epg` `docker compose pull && docker compose up -d`.
-  Liefert er nichts mehr, hat sich meist die Quelle geändert; ein Update hilft.
+- Programmführer: in Komodo beim Stack `epg` „Redeploy“. Liefert er nichts mehr, hat sich meist die Quelle geändert; ein Update hilft.
 
 ## Entfernen
 
 ```bash
 pct stop <ctid> && pct destroy <ctid>                  # Proxmox-Host
-cd /opt/epg && docker compose down && rm -rf /opt/epg  # Docker-Host
 ```
+
+Den Stack `epg` in Komodo löschen (vorher „Destroy“).
 
 Die Aufnahmen auf der eingehängten Platte bleiben erhalten.

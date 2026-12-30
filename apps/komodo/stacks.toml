@@ -1,0 +1,17 @@
+# Docker stacks of this repo, read by the Komodo resource sync.
+# "server" is the name a Docker server registered with (default: its hostname).
+
+[[stack]]
+name = "epg"
+description = "XMLTV guide for Tvheadend"
+deploy = true
+
+[stack.config]
+server = "docker"
+repo = "marcelbarner/homelab"
+branch = "main"
+run_directory = "apps/tvheadend/epg"
+file_paths = ["compose.yaml"]
+# Shows available image updates without installing them.
+poll_for_updates = true
+auto_update = false

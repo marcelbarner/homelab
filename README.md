@@ -20,6 +20,8 @@ Container für die zusätzlichen Anforderungen.
 | --- | --- |
 | [Paperless-ngx](apps/paperless-ngx/README.md) | Scanner-Freigabe (SMB), deutsche OCR, eindeutige Dateinamen, nächtlicher Export, Umzug alter Instanzen |
 | [Tvheadend](apps/tvheadend/README.md) | FritzBox Cable als Tuner, Programmführer mit Staffel/Folge, Aufnahmen für Jellyfin, Werbung erkennen und schneiden |
+| [Komodo](apps/komodo/README.md) | Zentrale Docker-Oberfläche: Sicherung auf dem Host, Onboarding-Schlüssel, Stacks aus diesem Repo |
+| [Docker-Server](apps/docker/README.md) | Automatische Anbindung an Komodo |
 
 | Script | Zweck |
 | --- | --- |
