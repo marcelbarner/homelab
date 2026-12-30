@@ -5,7 +5,7 @@ einem eigenen LXC-Container. Installiert mit dem
 [Community Script](https://github.com/community-scripts/ProxmoxVE/blob/main/ct/komodo.sh)
 und danach mit `configure.sh` ergänzt um:
 
-- nächtliche Datenbanksicherung auf einen Ordner des Proxmox-Hosts
+- nächtliche Datenbanksicherung, auf Wunsch auf einen Ordner des Hosts
 - keine Selbstregistrierung neuer Benutzer
 - Onboarding-Schlüssel, mit dem sich [Docker-Server](../docker/README.md)
   anmelden
@@ -29,33 +29,25 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/Proxmo
 Bei der Frage nach der Datenbank `MongoDB` wählen. MongoDB braucht eine CPU mit
 AVX, sonst `FerretDB`.
 
-## 2. Sicherungsordner einbinden (Proxmox-Host)
-
-```bash
-mkdir -p /mnt/<platte>/komodo-backups
-chown 100000:100000 /mnt/<platte>/komodo-backups
-pct set <ctid> -mp0 /mnt/<platte>/komodo-backups,mp=/mnt/backups
-pct reboot <ctid>
-```
-
-## 3. Konfigurieren (im Container)
+## 2. Konfigurieren (Proxmox-Host)
 
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/komodo/configure.sh)"
 ```
 
-Oberfläche: `http://<komodo-ip>:9120`, Zugangsdaten: `cat /root/komodo.creds`,
-Onboarding-Schlüssel: `cat /root/komodo-onboarding.key`.
+Das Script findet den Container `komodo` selbst. Oberfläche:
+`http://<komodo-ip>:9120`, Zugangsdaten:
+`pct exec <ctid> -- cat /root/komodo.creds`.
 
-## 4. Docker-Server anbinden und Stacks ausrollen
+Sollen die Sicherungen auf dem Host liegen, `BACKUP_HOST_DIR=/pfad` voranstellen;
+Ordner und Mount legt das Script an.
 
-1. [Docker-Server einrichten](../docker/README.md). Er erscheint in Komodo unter
-   „Servers“.
-2. Unter „Syncs“ → `homelab` die angezeigten Änderungen prüfen und mit
-   „Execute“ übernehmen. Damit werden die Stacks angelegt und gestartet.
+## 3. Docker-Server anbinden
 
-Nach Änderungen an `stacks.toml` oder neuen Commits denselben Sync erneut
-ausführen.
+[Docker-Server einrichten](../docker/README.md). Sein Script holt Adresse und
+Schlüssel selbst aus diesem Container, meldet ihn an und rollt die Stacks aus
+`stacks.toml` aus. Nach Änderungen an `stacks.toml` in Komodo unter „Syncs“ →
+`homelab` „Execute“ wählen.
 
 ## Parameter
 
@@ -63,6 +55,9 @@ Umgebungsvariablen vor dem Aufruf:
 
 | Variable | Default | Bedeutung |
 | --- | --- | --- |
+| `CTID` | Container `komodo` | ID des Containers (nur auf dem Host) |
+| `BACKUP_HOST_DIR` | leer | Host-Ordner für die Sicherungen |
+| `RUN_SYNC` | `no` | `yes` wendet den Sync an und wartet |
 | `BACKUP_DIR` | `/mnt/backups` | Ablage der Sicherungen im Container |
 | `TIMEZONE` | `Europe/Berlin` | Zeitzone für Zeitpläne |
 | `SYNC_REPO` | `marcelbarner/homelab` | öffentliches GitHub-Repo mit den Stacks, leer = kein Sync |
@@ -85,7 +80,8 @@ mitgeben.
 ## Sicherung
 
 Komodo sichert seine Datenbank täglich um 01:00 Uhr (Prozedur „Backup Core
-Database“) nach `BACKUP_DIR`. Zurückspielen:
+Database“) nach `BACKUP_DIR` im Container; ohne `BACKUP_HOST_DIR` geht die Sicherung mit
+dem Container verloren. Zurückspielen:
 [Anleitung von Komodo](https://komo.do/docs/setup/backup). Die Schlüssel im
 Volume `keys` und `/opt/komodo/*.env` sind nicht enthalten, dafür den Container
 mit Proxmox sichern.
@@ -102,5 +98,5 @@ mit Proxmox sichern.
 pct stop <ctid> && pct destroy <ctid>
 ```
 
-Die Sicherungen auf dem Host bleiben erhalten. Auf den Docker-Servern den Agenten
+Sicherungen in einem Host-Ordner bleiben erhalten. Auf den Docker-Servern den Agenten
 [entfernen](../docker/README.md#entfernen).

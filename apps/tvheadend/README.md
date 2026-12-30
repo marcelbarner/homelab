@@ -30,19 +30,12 @@ var_version=12 var_cpu=4 bash -c "$(curl -fsSL https://raw.githubusercontent.com
 Die Werbeerkennung rechnet lange, mehr Kerne schaden nicht. Netzwerk bei Bedarf
 im Dialog unter „Advanced“ einstellen.
 
-## 2. Aufnahmeplatte einbinden (Proxmox-Host)
+## 2. Aufnahmeplatte wählen
 
-Ordner auf der gewünschten Platte anlegen und in den Container einhängen:
-
-```bash
-mkdir -p /mnt/<platte>/recordings
-chown 100000:100000 /mnt/<platte>/recordings
-pct set <ctid> -mp0 /mnt/<platte>/recordings,mp=/mnt/recordings
-pct reboot <ctid>
-```
-
-`100000` ist `root` eines unprivilegierten Containers. Denselben Ordner kann
-später ein Jellyfin-Container einhängen.
+Ordner und Mount legt das Script in Schritt 4 an, Vorgabe auf dem Host:
+`/mnt/homelab/recordings`. Für eine andere Platte `RECORDINGS_HOST_DIR` setzen.
+Die Vorgabe liegt auf der Systemplatte des Hosts, prüfe mit `df -h`, ob dort
+genug Platz ist. Denselben Ordner kann später ein Jellyfin-Container einhängen.
 
 ## 3. Programmführer starten
 
@@ -60,18 +53,21 @@ Element muss **exakt** dem Sendernamen in Tvheadend entsprechen. Weitere
 [Senderliste](https://github.com/iptv-org/epg/blob/master/sites/web.magentatv.de/web.magentatv.de.channels.xml).
 Änderungen committen und in Komodo den Stack neu ausrollen.
 
-## 4. Konfigurieren (im Tvheadend-Container)
+## 4. Konfigurieren (Proxmox-Host)
 
 ```bash
-FRITZBOX_HOST=<fritzbox-ip> EPG_URL=http://<docker-host>:3000/guide.xml \
-  bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/tvheadend/configure.sh)"
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/tvheadend/configure.sh)"
 ```
+
+Das Script findet den Container `tvheadend`, bindet die Aufnahmeplatte ein,
+nimmt die Adresse des Programmführers vom Container `docker` und wartet, bis er
+liefert. Bei Bedarf voranstellen, z. B. `FRITZBOX_HOST=<fritzbox-ip>`.
 
 Der Sendersuchlauf dauert einige Minuten. Meldet das Script, dass er noch läuft,
 später erneut ausführen.
 
 Danach die Weboberfläche auf `http://<container-ip>:9981` öffnen, Zugangsdaten:
-`cat /root/tvheadend.creds`. Aufnahmen planst du im Reiter „Electronic Program
+`pct exec <ctid> -- cat /root/tvheadend.creds`. Aufnahmen planst du im Reiter „Electronic Program
 Guide“, ganze Serien mit „Autorec“.
 
 ## Parameter
@@ -81,9 +77,12 @@ gespeichert und gelten beim nächsten Aufruf weiter.
 
 | Variable | Default | Bedeutung |
 | --- | --- | --- |
+| `CTID` | Container `tvheadend` | ID des Containers (nur auf dem Host) |
+| `RECORDINGS_HOST_DIR` | `/mnt/homelab/recordings` | Ordner auf dem Host |
+| `DOCKER_CTID` | Container `docker` | dort läuft der Programmführer |
 | `FRITZBOX_HOST` | `fritz.box` | IP oder Name der FritzBox |
 | `PLAYLISTS` | `tvhd tvsd` | Senderlisten der FritzBox |
-| `EPG_URL` | leer | XMLTV-Adresse; ohne bleibt nur der Programmführer aus dem Kabel |
+| `EPG_URL` | vom Container `docker` | XMLTV-Adresse; ohne bleibt nur der Programmführer aus dem Kabel |
 | `RECORDINGS_DIR` | `/mnt/recordings` | Ablage im Container |
 | `AD_MODE` | `cut-keep` | siehe [Werbung](#werbung) |
 | `SKIP_CHANNELS` | öffentlich-rechtliche Sender | Regex auf den Sendernamen, diese werden nicht bearbeitet |

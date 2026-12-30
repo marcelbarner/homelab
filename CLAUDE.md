@@ -12,8 +12,10 @@ und weitere hilfreiche Scripts.
 3. Das Community Script wird **manuell** ausgeführt. Eigene Scripts rufen es
    nicht auf und kopieren es nicht.
 4. Jede Anwendung liegt in `apps/<name>/` mit `configure.sh` und `README.md`.
-5. `configure.sh` läuft danach im Container, ist eigenständig und per
-   `raw.githubusercontent.com`-URL aufrufbar.
+5. `configure.sh` wird auf dem Proxmox-Host gestartet, bereitet den Container vor
+   (Ordner, Mounts, Adressen, Schlüssel) und führt sich dann darin aus. Keine
+   manuellen Schritte außer dem Community Script und Umgebungsvariablen.
+6. Es bleibt eigenständig und per `raw.githubusercontent.com`-URL aufrufbar.
 
 ## Dokumentation
 

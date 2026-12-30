@@ -3,10 +3,117 @@
 # Configures a Tvheadend container created by the community script:
 # FritzBox Cable as tuner, external XMLTV guide with season/episode, recording
 # layout for Jellyfin and commercial detection (optionally cutting).
-# Run as root INSIDE the container (see README.md):
+# Run on the Proxmox host (or inside the container), see README.md:
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/tvheadend/configure.sh)"
 
 set -Eeuo pipefail
+
+# Started on the Proxmox host, the script prepares the container created by the
+# community script and then runs itself inside it.
+RAW_URL="${RAW_URL:-https://raw.githubusercontent.com/marcelbarner/homelab/main/apps}"
+
+host_log() {
+  echo "[$(date +%H:%M:%S)] $*"
+}
+
+host_fail() {
+  echo "ERROR: $*" >&2
+  exit 1
+}
+
+# container_id <hostname>: empty if there is no such container.
+container_id() {
+  local ids
+  ids="$(pct list | awk -v name="$1" 'NR > 1 && $NF == name { print $1 }')"
+  [[ "$ids" != *$'\n'* ]] || host_fail "Several containers are named '$1'. Pass their ID."
+  echo "$ids"
+}
+
+container_ip() {
+  pct exec "$1" -- hostname -I | awk '{ print $1 }'
+}
+
+ensure_running() {
+  [[ "$(pct status "$1")" == *running* ]] || pct start "$1"
+  local attempt
+  for attempt in $(seq 1 30); do
+    [[ -n "$(container_ip "$1" 2>/dev/null)" ]] && return
+    sleep 2
+  done
+  host_fail "Container $1 has no network after ${attempt} attempts."
+}
+
+# ensure_mount <id> <host directory> <path in the container>
+ensure_mount() {
+  local id="$1" source="$2" target="$3" index=0
+  if pct config "$id" | grep -qE "^mp[0-9]+:.*[,]mp=${target}(,|$)"; then
+    host_log "${target} is mounted already"
+    return
+  fi
+  while pct config "$id" | grep -q "^mp${index}:"; do
+    index=$((index + 1))
+  done
+  host_log "Mounting ${source} to ${target} in container ${id}"
+  mkdir -p "$source"
+  # root of an unprivileged container
+  if pct config "$id" | grep -q '^unprivileged: 1'; then
+    chown 100000:100000 "$source"
+  fi
+  pct set "$id" "-mp${index}" "${source},mp=${target}"
+  pct reboot "$id"
+}
+
+# run_inside <id> <app> [NAME=value ...]
+run_inside() {
+  local id="$1" app="$2"
+  shift 2
+  # The inner shell expands $1, not this one.
+  # shellcheck disable=SC2016
+  pct exec "$id" -- env "$@" bash -c 'script="$(curl -fsSL "$1")" && bash -c "$script"' _ "${RAW_URL}/${app}/configure.sh"
+}
+
+# Only what the caller has set is handed into the container.
+forwarded() {
+  local name
+  for name in "$@"; do
+    [[ -z "${!name+set}" ]] || printf '%s=%s\0' "$name" "${!name}"
+  done
+}
+
+run_on_host() {
+  local id="${CTID:-$(container_id tvheadend)}" docker url attempt
+  [[ -n "$id" ]] || host_fail "No container 'tvheadend'. Run the community script first or pass CTID."
+  ensure_running "$id"
+  ensure_mount "$id" "${RECORDINGS_HOST_DIR:-/mnt/homelab/recordings}" "${RECORDINGS_DIR:-/mnt/recordings}"
+  ensure_running "$id"
+
+  docker="${DOCKER_CTID:-$(container_id docker)}"
+  if [[ -z "${EPG_URL+set}" && -n "$docker" ]]; then
+    ensure_running "$docker"
+    url="http://$(container_ip "$docker"):3000/guide.xml"
+    host_log "Waiting for the guide on ${url} (the first download takes a while)"
+    for attempt in $(seq 1 "${EPG_WAIT_ATTEMPTS:-90}"); do
+      if curl -fs -m 10 -o /dev/null "$url"; then
+        EPG_URL="$url"
+        break
+      fi
+      sleep 10
+    done
+    [[ -n "${EPG_URL:-}" ]] ||
+      echo "WARNING: No guide after ${attempt} attempts, run this script again later." >&2
+  fi
+
+  local -a variables
+  mapfile -d '' variables < <(forwarded FRITZBOX_HOST PLAYLISTS EPG_URL RECORDINGS_DIR AD_MODE SKIP_CHANNELS \
+    MAX_CUT_PERCENT TVH_USER TVH_PASSWORD SCAN_TIMEOUT)
+  run_inside "$id" tvheadend "${variables[@]}"
+  host_log "Tvheadend: http://$(container_ip "$id"):9981, login: pct exec ${id} -- cat /root/tvheadend.creds"
+}
+
+if command -v pct >/dev/null 2>&1; then
+  run_on_host
+  exit
+fi
 
 SETTINGS_FILE="${SETTINGS_FILE:-/etc/tvheadend-homelab.conf}"
 SETTINGS=(FRITZBOX_HOST PLAYLISTS EPG_URL RECORDINGS_DIR AD_MODE SKIP_CHANNELS MAX_CUT_PERCENT)

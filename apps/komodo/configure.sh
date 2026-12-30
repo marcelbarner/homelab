@@ -3,10 +3,104 @@
 # Configures a Komodo container created by the community script: database
 # backups on a host directory, no self-registration, an onboarding key for
 # further Docker servers and a resource sync for the stacks in this repo.
-# Run as root INSIDE the container (see README.md):
+# Run on the Proxmox host (or inside the container), see README.md:
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/komodo/configure.sh)"
 
 set -Eeuo pipefail
+
+# Started on the Proxmox host, the script prepares the container created by the
+# community script and then runs itself inside it.
+RAW_URL="${RAW_URL:-https://raw.githubusercontent.com/marcelbarner/homelab/main/apps}"
+
+host_log() {
+  echo "[$(date +%H:%M:%S)] $*"
+}
+
+host_fail() {
+  echo "ERROR: $*" >&2
+  exit 1
+}
+
+# container_id <hostname>: empty if there is no such container.
+container_id() {
+  local ids
+  ids="$(pct list | awk -v name="$1" 'NR > 1 && $NF == name { print $1 }')"
+  [[ "$ids" != *$'\n'* ]] || host_fail "Several containers are named '$1'. Pass their ID."
+  echo "$ids"
+}
+
+container_ip() {
+  pct exec "$1" -- hostname -I | awk '{ print $1 }'
+}
+
+ensure_running() {
+  [[ "$(pct status "$1")" == *running* ]] || pct start "$1"
+  local attempt
+  for attempt in $(seq 1 30); do
+    [[ -n "$(container_ip "$1" 2>/dev/null)" ]] && return
+    sleep 2
+  done
+  host_fail "Container $1 has no network after ${attempt} attempts."
+}
+
+# ensure_mount <id> <host directory> <path in the container>
+ensure_mount() {
+  local id="$1" source="$2" target="$3" index=0
+  if pct config "$id" | grep -qE "^mp[0-9]+:.*[,]mp=${target}(,|$)"; then
+    host_log "${target} is mounted already"
+    return
+  fi
+  while pct config "$id" | grep -q "^mp${index}:"; do
+    index=$((index + 1))
+  done
+  host_log "Mounting ${source} to ${target} in container ${id}"
+  mkdir -p "$source"
+  # root of an unprivileged container
+  if pct config "$id" | grep -q '^unprivileged: 1'; then
+    chown 100000:100000 "$source"
+  fi
+  pct set "$id" "-mp${index}" "${source},mp=${target}"
+  pct reboot "$id"
+}
+
+# run_inside <id> <app> [NAME=value ...]
+run_inside() {
+  local id="$1" app="$2"
+  shift 2
+  # The inner shell expands $1, not this one.
+  # shellcheck disable=SC2016
+  pct exec "$id" -- env "$@" bash -c 'script="$(curl -fsSL "$1")" && bash -c "$script"' _ "${RAW_URL}/${app}/configure.sh"
+}
+
+# Only what the caller has set is handed into the container.
+forwarded() {
+  local name
+  for name in "$@"; do
+    [[ -z "${!name+set}" ]] || printf '%s=%s\0' "$name" "${!name}"
+  done
+}
+
+run_on_host() {
+  local id="${CTID:-$(container_id komodo)}"
+  [[ -n "$id" ]] || host_fail "No container 'komodo'. Run the community script first or pass CTID."
+  ensure_running "$id"
+  # Backups stay inside the container unless a host directory is given.
+  if [[ -n "${BACKUP_HOST_DIR:-}" ]]; then
+    ensure_mount "$id" "$BACKUP_HOST_DIR" "${BACKUP_DIR:-/mnt/backups}"
+    ensure_running "$id"
+  fi
+
+  local -a variables
+  mapfile -d '' variables < <(forwarded BACKUP_DIR TIMEZONE SYNC_REPO SYNC_BRANCH SYNC_PATH SYNC_NAME \
+    KOMODO_USER KOMODO_PASSWORD RUN_SYNC)
+  run_inside "$id" komodo "${variables[@]}"
+  host_log "Komodo: http://$(container_ip "$id"):9120, login: pct exec ${id} -- cat /root/komodo.creds"
+}
+
+if command -v pct >/dev/null 2>&1; then
+  run_on_host
+  exit
+fi
 
 BACKUP_DIR="${BACKUP_DIR:-/mnt/backups}"
 TIMEZONE="${TIMEZONE:-Europe/Berlin}"
@@ -68,8 +162,6 @@ wait_for_komodo() {
 
 configure_core() {
   log "Storing database backups in ${BACKUP_DIR}"
-  mountpoint -q "$BACKUP_DIR" 2>/dev/null ||
-    echo "WARNING: ${BACKUP_DIR} is not a mount point, backups stay on the container disk." >&2
   mkdir -p "$BACKUP_DIR"
 
   # Kept from the first run, so that the original files can be restored.
@@ -123,6 +215,26 @@ create_resource_sync() {
     '{name: $name, config: {repo: $repo, branch: $branch, resource_path: [$path]}}')" >/dev/null
 }
 
+# Creates and deploys the stacks, only once their server is connected.
+run_resource_sync() {
+  log "Applying resource sync '${SYNC_NAME}'"
+  local id update attempt
+  id="$(api execute RunSync "$(jq -n --arg name "$SYNC_NAME" '{sync: $name}')" | jq -r '._id["$oid"] // empty')"
+  [[ -n "$id" ]] || fail "Komodo did not start the sync."
+
+  log "Waiting for the stacks (the first image download takes a while)"
+  for attempt in $(seq 1 180); do
+    update="$(api read GetUpdate "$(jq -n --arg id "$id" '{id: $id}')")"
+    if [[ "$(jq -r .status <<<"$update")" == Complete ]]; then
+      [[ "$(jq -r .success <<<"$update")" == true ]] ||
+        fail "The sync failed, see 'Updates' in the Komodo web interface."
+      return
+    fi
+    sleep 5
+  done
+  echo "WARNING: The sync still runs after ${attempt} checks, see 'Updates' in Komodo." >&2
+}
+
 main() {
   trap 'echo "ERROR: Failed at step: ${CURRENT_STEP}" >&2' ERR
 
@@ -141,6 +253,7 @@ main() {
   create_onboarding_key
   if [[ -n "$SYNC_REPO" ]]; then
     create_resource_sync
+    [[ "${RUN_SYNC:-no}" != yes ]] || run_resource_sync
   fi
 
   log "Done. Onboarding key for further servers: cat ${KEY_FILE}"

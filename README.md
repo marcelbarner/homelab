@@ -4,8 +4,8 @@ Scripts und Dokumentation rund um mein Proxmox-Homelab, zum Nachnutzen.
 
 Viele Anwendungen basieren auf den
 [Proxmox VE Community Scripts](https://github.com/community-scripts/ProxmoxVE).
-Erst das Community Script ausführen, dann das passende `configure.sh` im
-Container für die zusätzlichen Anforderungen.
+Erst das Community Script ausführen, dann das passende `configure.sh` auf dem
+Proxmox-Host. Ordner, Mounts, Adressen und Schlüssel erledigt es selbst.
 
 ## Aufbau
 
