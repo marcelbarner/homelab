@@ -350,7 +350,8 @@ configure_recorder() {
   profile="$(api profile/list | jq -r '.entries[] | select(.val == "pass") | .key')"
   [[ -n "$uuid" && -n "$profile" ]] || fail "Default recording profile not found."
 
-  # Series/Series-S01E02-Episode.ts, which Jellyfin recognizes.
+  # $3q is the layout for media servers: tvshows/Series/Season 1/Series - S01E02 -
+  # Episode.ts and tvmovies/Movie (year)/Movie (year).ts, see mark_movies below.
   # record 1: series recordings skip episode numbers which are recorded already.
   save_node "$(jq -n --arg uuid "$uuid" --arg profile "$profile" --arg storage "${RECORDINGS_DIR}/tv" '{
     uuid: $uuid,
@@ -360,7 +361,7 @@ configure_recorder() {
     record: 1,
     "pre-extra-time": 5,
     "post-extra-time": 5,
-    pathname: "$t/$t$-e$-u$n.$x",
+    pathname: "$3q$n.$x",
     postproc: "/usr/local/bin/tvheadend-postprocess-logged \"%f\" \"%e\" \"%c\""
   }')"
 }
@@ -471,8 +472,9 @@ setup_guide() {
   # By class: the module title depends on the user's language.
   uuid="$(api 'idnode/load?class=epggrab_mod_ext_xmltv' | jq -r '.entries[0].uuid // empty')"
   [[ -n "$uuid" ]] || fail "External XMLTV module not found."
-  # A higher priority than the over-the-air guide.
-  save_node "$(jq -n --arg uuid "$uuid" '{uuid: $uuid, enabled: true, priority: 5}')"
+  # A higher priority than the over-the-air guide. Without scrape_extra the
+  # categories are dropped, which the file names need to tell movies from series.
+  save_node "$(jq -n --arg uuid "$uuid" '{uuid: $uuid, enabled: true, priority: 5, scrape_extra: true}')"
 
   cat >/usr/local/bin/tvheadend-epg-update <<'EOF'
 #!/usr/bin/env bash
@@ -488,9 +490,27 @@ trap 'rm -f "$guide"' EXIT
 curl -fsS -m 300 -o "$guide" "$EPG_URL"
 grep -q '<programme' "$guide" || { echo "No programmes in ${EPG_URL}" >&2; exit 1; }
 
+# The guide has no category for movies, which would file them as series. Taken as
+# a movie: no episode number, a director, a year and at least 70 minutes.
+mark_movies() {
+  awk '
+    function minutes(name,    stamp) {
+      if (!match($0, name "=\"[0-9]+")) return 0
+      stamp = substr($0, RSTART + length(name) + 2, 14)
+      return substr(stamp, 9, 2) * 60 + substr(stamp, 11, 2)
+    }
+    /^<programme / && /<director>/ && /<date>/ && !/<episode-num/ &&
+    !/<category[^>]*>(Dokumentation|Show|Sport|Nachrichten)</ &&
+    (minutes("stop") - minutes("start") + 1440) % 1440 >= 70 {
+      sub(/<\/programme>/, "<category lang=\"en\">movie</category></programme>")
+    }
+    { print }'
+}
+
 # Some titles end in a running number such as "(35)", which would create one
 # recording folder per episode.
 sed -E 's#(<title[^>]*>[^<]*[^< ]) +\([0-9]+\)</title>#\1</title>#g' "$guide" |
+  mark_movies |
   socat -u - "UNIX-CONNECT:${socket}"
 echo "Imported $(grep -o '<programme ' "$guide" | wc -l) programmes"
 EOF

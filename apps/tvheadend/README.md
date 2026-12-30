@@ -119,13 +119,23 @@ Nur für den Aufruf selbst: `TVH_USER` und `TVH_PASSWORD` (Default: aus
 ## Aufnahmen
 
 ```text
-/var/lib/tvheadend/recordings/tv/<Serie>/<Serie>-S03E14-<Folgentitel>.ts
+/var/lib/tvheadend/recordings/tv/tvshows/<Serie>/Season 2/<Serie> - S02E11 - <Folgentitel>.ts
+/var/lib/tvheadend/recordings/tv/tvmovies/<Film> (2007)/<Film> (2007).ts
 /var/lib/tvheadend/recordings/originals/                                   # nur bei cut-keep
 ```
 
-Staffel und Folge stehen nur im Namen, wenn der Programmführer sie liefert. In
-Jellyfin später `/var/lib/tvheadend/recordings/tv` als Bibliothek einbinden, nicht den
-übergeordneten Ordner. Filme liegen dort ebenfalls, je in einem eigenen Ordner.
+In Jellyfin `tv/tvshows` als Serien- und `tv/tvmovies` als Filmbibliothek
+einbinden. Vorhandene Aufnahmen werden nicht umbenannt.
+
+Der Programmführer kennt keine Kategorie „Film“. Beim Import gilt als Film, was
+keine Folgennummer, aber Regie und Produktionsjahr hat, mindestens 70 Minuten
+dauert und weder Doku, Show, Sport noch Nachrichten ist. Die Regel kann
+danebenliegen. Sendungen ohne Folgennummer, die kein Film sind, landen unter
+`tvshows/<Titel>/Season 0/`.
+
+Die Quelle vergibt gelegentlich dieselbe Folgennummer für zwei Folgen, eine davon
+würde dann übersprungen. Bei betroffenen Serien in der Autorec-Regel
+„Record if different subtitle“ wählen.
 
 ## Werbung
 
@@ -153,7 +163,7 @@ bildgenau. Feinjustage in `/etc/comskip/comskip.ini`, Protokoll in
 Eine Aufnahme nachträglich bearbeiten:
 
 ```bash
-su hts -s /bin/bash -c '/usr/local/bin/tvheadend-postprocess "/var/lib/tvheadend/recordings/tv/<Serie>/<Datei>.ts"'
+su hts -s /bin/bash -c '/usr/local/bin/tvheadend-postprocess "/var/lib/tvheadend/recordings/tv/<Pfad>/<Datei>.ts"'
 ```
 
 ## Was verändert wird
@@ -166,7 +176,7 @@ Im Tvheadend-Container:
 - in Tvheadend: je SAT>IP-Tuner Bind-Adresse, aktiv/inaktiv und ggf. Netzwerk;
   Standard-Aufnahmeprofil (Ablage, Dateiname,
   Format „pass“, Nachbearbeitung, Duplikatbehandlung, Vor- und Nachlauf), externes
-  XMLTV-Modul
+  XMLTV-Modul (mit „Scrape extra details“)
 - `/etc/tvheadend-homelab.conf`, `/etc/comskip/comskip.ini` (wird nicht
   überschrieben)
 - `/usr/local/bin/tvheadend-postprocess`, `-postprocess-logged`, `-epg-update`
