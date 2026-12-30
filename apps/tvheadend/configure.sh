@@ -84,8 +84,11 @@ run_on_host() {
   local id="${CTID:-$(container_id tvheadend)}" docker url attempt
   [[ -n "$id" ]] || host_fail "No container 'tvheadend'. Run the community script first or pass CTID."
   ensure_running "$id"
-  ensure_mount "$id" "${RECORDINGS_HOST_DIR:-/mnt/homelab/recordings}" "${RECORDINGS_DIR:-/mnt/recordings}"
-  ensure_running "$id"
+  # Recordings stay on the container disk unless a host directory is given.
+  if [[ -n "${RECORDINGS_HOST_DIR:-}" ]]; then
+    ensure_mount "$id" "$RECORDINGS_HOST_DIR" "${RECORDINGS_DIR:-/mnt/recordings}"
+    ensure_running "$id"
+  fi
 
   docker="${EPG_CTID:-$(container_id epg)}"
   if [[ -z "${EPG_URL+set}" && -n "$docker" ]]; then
@@ -196,8 +199,6 @@ save_settings() {
 
 setup_recordings_dir() {
   log "Preparing ${RECORDINGS_DIR}"
-  mountpoint -q "$RECORDINGS_DIR" 2>/dev/null ||
-    echo "WARNING: ${RECORDINGS_DIR} is not a mount point, recordings land on the container disk." >&2
   mkdir -p "${RECORDINGS_DIR}/tv" "${RECORDINGS_DIR}/originals"
   chown hts:video "$RECORDINGS_DIR" "${RECORDINGS_DIR}/tv" "${RECORDINGS_DIR}/originals"
 }

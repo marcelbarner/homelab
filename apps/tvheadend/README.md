@@ -7,7 +7,7 @@ und danach mit `configure.sh` ergänzt um:
 
 - FritzBox Cable als Tuner (Senderlisten HD und SD, vier Tuner)
 - kostenlosen Programmführer mit Staffel- und Folgennummern
-- Aufnahmen auf einer Platte des Proxmox-Hosts, benannt für Jellyfin
+- Aufnahmen auf der Container-Disk, benannt für Jellyfin
 - Werbeerkennung mit [Comskip](https://github.com/erikkaashoek/Comskip), auf
   Wunsch mit Schnitt
 
@@ -24,18 +24,22 @@ und danach mit `configure.sh` ergänzt um:
 **Mit Debian 12**, denn Debian 13 hat kein `comskip`-Paket:
 
 ```bash
-var_version=12 var_cpu=4 bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/tvheadend.sh)"
+var_version=12 var_cpu=4 var_disk=<GB> bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/tvheadend.sh)"
 ```
 
 Die Werbeerkennung rechnet lange, mehr Kerne schaden nicht. Netzwerk bei Bedarf
 im Dialog unter „Advanced“ einstellen.
 
-## 2. Aufnahmeplatte wählen
+## 2. Speicherplatz
 
-Ordner und Mount legt das Script in Schritt 4 an, Vorgabe auf dem Host:
-`/mnt/homelab/recordings`. Für eine andere Platte `RECORDINGS_HOST_DIR` setzen.
-Die Vorgabe liegt auf der Systemplatte des Hosts, prüfe mit `df -h`, ob dort
-genug Platz ist. Denselben Ordner kann später ein Jellyfin-Container einhängen.
+Die Aufnahmen liegen auf der Disk des Containers, deshalb `var_disk` in Schritt 1
+groß genug wählen (eine Stunde SD braucht etwa 800 MB, mit `cut-keep` fast das
+Doppelte). Später vergrößern: `pct resize <ctid> rootfs +100G`.
+
+**Mit dem Container werden auch die Aufnahmen gelöscht.**
+
+Wer sie lieber in einem Ordner des Hosts hat, setzt in Schritt 4
+`RECORDINGS_HOST_DIR=/pfad`; Ordner und Mount legt das Script an.
 
 ## 3. Programmführer starten
 
@@ -60,8 +64,7 @@ Element muss **exakt** dem Sendernamen in Tvheadend entsprechen. Weitere
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/tvheadend/configure.sh)"
 ```
 
-Das Script findet den Container `tvheadend`, bindet die Aufnahmeplatte ein,
-nimmt die Adresse des Programmführers vom Container `epg` und wartet, bis er
+Das Script findet den Container `tvheadend`, nimmt die Adresse des Programmführers vom Container `epg` und wartet, bis er
 liefert. Bei Bedarf voranstellen, z. B. `FRITZBOX_HOST=<fritzbox-ip>`.
 
 Der Sendersuchlauf dauert einige Minuten. Meldet das Script, dass er noch läuft,
@@ -79,7 +82,7 @@ gespeichert und gelten beim nächsten Aufruf weiter.
 | Variable | Default | Bedeutung |
 | --- | --- | --- |
 | `CTID` | Container `tvheadend` | ID des Containers (nur auf dem Host) |
-| `RECORDINGS_HOST_DIR` | `/mnt/homelab/recordings` | Ordner auf dem Host |
+| `RECORDINGS_HOST_DIR` | leer | Aufnahmen in diesen Host-Ordner statt auf die Container-Disk |
 | `EPG_CTID` | Container `epg` | dort läuft der Programmführer |
 | `FRITZBOX_HOST` | `fritz.box` | IP oder Name der FritzBox |
 | `PLAYLISTS` | `tvhd tvsd` | Senderlisten der FritzBox |
@@ -166,4 +169,5 @@ pct stop <ctid> && pct destroy <ctid>                  # Proxmox-Host
 
 Den Stack `epg` in Komodo löschen (vorher „Destroy“).
 
-Die Aufnahmen auf der eingehängten Platte bleiben erhalten.
+Die Aufnahmen auf der Container-Disk sind damit gelöscht, vorher sichern. Ein
+Ordner auf dem Host bleibt erhalten.
