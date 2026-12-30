@@ -343,7 +343,8 @@ setup_guide() {
   log "Setting up the guide import from ${EPG_URL}"
 
   local uuid
-  uuid="$(api epggrab/module/list | jq -r '.entries[] | select(.title == "External: XMLTV") | .uuid')"
+  # By class: the module title depends on the user's language.
+  uuid="$(api 'idnode/load?class=epggrab_mod_ext_xmltv' | jq -r '.entries[0].uuid // empty')"
   [[ -n "$uuid" ]] || fail "External XMLTV module not found."
   # A higher priority than the over-the-air guide.
   save_node "$(jq -n --arg uuid "$uuid" '{uuid: $uuid, enabled: true, priority: 5}')"
