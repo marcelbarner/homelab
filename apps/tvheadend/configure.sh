@@ -160,11 +160,15 @@ fi
 
 duration="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$file")"
 
+# Broadcast streams do not start at zero. Comskip counts from the beginning of
+# the file, ffmpeg expects the timestamps of the stream.
+start="$(ffprobe -v error -show_entries format=start_time -of csv=p=0 "$file")"
+
 # Turn the commercial blocks into the list of parts to keep.
-kept="$(awk -v total="$duration" -v list="${work}/parts.txt" '
+kept="$(awk -v total="$duration" -v start="$start" -v list="${work}/parts.txt" '
   function keep(from, to) {
     if (to - from < 1) return
-    printf "file '\''input.ts'\''\ninpoint %.3f\noutpoint %.3f\n", from, to >> list
+    printf "file '\''input.ts'\''\ninpoint %.3f\noutpoint %.3f\n", start + from, start + to >> list
     sum += to - from
   }
   NF >= 2 { keep(position, $1); if ($2 > position) position = $2 }
