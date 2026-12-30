@@ -19,6 +19,7 @@ Container für die zusätzlichen Anforderungen.
 | Anwendung | Ergänzungen zum Community Script |
 | --- | --- |
 | [Paperless-ngx](apps/paperless-ngx/README.md) | Scanner-Freigabe (SMB), deutsche OCR, eindeutige Dateinamen, nächtlicher Export, Umzug alter Instanzen |
+| [Tvheadend](apps/tvheadend/README.md) | FritzBox Cable als Tuner, Programmführer mit Staffel/Folge, Aufnahmen für Jellyfin, Werbung erkennen und schneiden |
 
 | Script | Zweck |
 | --- | --- |

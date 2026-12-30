@@ -1,0 +1,13 @@
+# XMLTV guide with season/episode numbers for Tvheadend, see ../README.md
+services:
+  epg:
+    image: ghcr.io/iptv-org/epg:master
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./channels.xml:/epg/public/channels.xml:ro
+    environment:
+      DAYS: "7"
+      CRON_SCHEDULE: "0 2 * * *"
+      TZ: Europe/Berlin
