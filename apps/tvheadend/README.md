@@ -67,6 +67,11 @@ vier SAT>IP-Tuner (DVB-C). Zunächst **nur einen** aktivieren (ohne Schritt 5
 bricht ein zweiter den Stream des ersten ab), ihm ein DVB-C-Netzwerk zuweisen, den
 Suchlauf abwarten und die gefundenen Dienste als Sender anlegen.
 
+Schlagen Muxe mit `RTSP cmd error … 408` fehl, stimmt meist die Modulation
+nicht: Die FritzBox antwortet dann nicht. Die richtigen Werte je Frequenz stehen
+als `mtype` und `sr` in `http://<fritzbox-ip>/dvb/m3u/tvhd.m3u` (üblich:
+QAM/256, 6900000). Unter „Muxes“ anpassen und „Force Scan“ wählen.
+
 Der Programmführer wird über den Sendernamen zugeordnet: Die Namen in
 `epg/channels.xml` müssen denen aus dem Suchlauf entsprechen.
 
