@@ -7,6 +7,8 @@ und danach mit `configure.sh` ergänzt um:
 
 - kostenlosen Programmführer mit Staffel- und Folgennummern
 - Aufnahmen auf der Container-Disk, benannt für Jellyfin
+- vier gleichzeitig nutzbare Tuner: Die FritzBox liefert je IP-Adresse nur
+  einen Stream, der Container bekommt deshalb je Tuner eine Adresse
 - Werbeerkennung mit [Comskip](https://github.com/erikkaashoek/Comskip), auf
   Wunsch mit Schnitt
 
@@ -61,7 +63,8 @@ Element muss **exakt** dem Sendernamen in Tvheadend entsprechen. Weitere
 
 `http://<container-ip>:9981` öffnen, Login:
 `pct exec <ctid> -- cat /root/tvheadend.creds`. Der Wizard findet die FritzBox als
-vier SAT>IP-Tuner (DVB-C). Allen dasselbe DVB-C-Netzwerk zuweisen, den
+vier SAT>IP-Tuner (DVB-C). Zunächst **nur einen** aktivieren (ohne Schritt 5
+bricht ein zweiter den Stream des ersten ab), ihm ein DVB-C-Netzwerk zuweisen, den
 Suchlauf abwarten und die gefundenen Dienste als Sender anlegen.
 
 Der Programmführer wird über den Sendernamen zugeordnet: Die Namen in
@@ -72,6 +75,12 @@ Der Programmführer wird über den Sendernamen zugeordnet: Die Namen in
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/tvheadend/configure.sh)"
 ```
+
+Das Script fügt dem Container drei Netzwerkkarten hinzu (gleiche Bridge und
+VLAN wie die erste, Adresse per DHCP, Neustart), bindet jeden Tuner an eine
+Adresse und aktiviert ihn. Dafür muss der Router im Netz des Containers drei
+weitere Adressen vergeben können. Ein Timer trägt geänderte Adressen alle 15
+Minuten nach; feste DHCP-Zuweisungen in der FritzBox sind trotzdem sinnvoll.
 
 Das Script findet den Container `tvheadend`, nimmt die Adresse des Programmführers vom Container `epg` und wartet, bis er
 liefert.
@@ -87,6 +96,7 @@ gespeichert und gelten beim nächsten Aufruf weiter.
 | Variable | Default | Bedeutung |
 | --- | --- | --- |
 | `CTID` | Container `tvheadend` | ID des Containers (nur auf dem Host) |
+| `TUNERS` | `4` | Anzahl Netzwerkkarten bzw. parallel nutzbarer Tuner (nur auf dem Host, wird nicht gespeichert) |
 | `RECORDINGS_HOST_DIR` | leer | Aufnahmen in diesen Host-Ordner statt auf die Container-Disk |
 | `EPG_CTID` | Container `epg` | dort läuft der Programmführer |
 | `EPG_URL` | vom Container `epg` | XMLTV-Adresse; ohne bleibt nur der Programmführer aus dem Kabel |
@@ -140,15 +150,20 @@ su hts -s /bin/bash -c '/usr/local/bin/tvheadend-postprocess "/var/lib/tvheadend
 
 ## Was verändert wird
 
+Auf dem Proxmox-Host: zusätzliche Netzwerkkarten `net1`–`net3` am Container.
+
 Im Tvheadend-Container:
 
 - Pakete `comskip`, `ffmpeg`, `jq`, `socat`, `curl`
-- in Tvheadend: Standard-Aufnahmeprofil (Ablage, Dateiname,
+- in Tvheadend: je SAT>IP-Tuner Bind-Adresse, aktiv/inaktiv und ggf. Netzwerk;
+  Standard-Aufnahmeprofil (Ablage, Dateiname,
   Format „pass“, Nachbearbeitung), externes XMLTV-Modul
 - `/etc/tvheadend-homelab.conf`, `/etc/comskip/comskip.ini` (wird nicht
   überschrieben)
 - `/usr/local/bin/tvheadend-postprocess`, `-postprocess-logged`, `-epg-update`
 - `tvheadend-epg.service` und `.timer` (Import alle sechs Stunden)
+- `tvheadend-tuner-addresses` mit `.service` und `.timer`, dazu Routing-Regeln
+  und ARP-Einstellungen je Netzwerkkarte
 - Ordner `tv` und `originals` in `RECORDINGS_DIR`
 
 Auf dem Docker-Host: ein Container auf Port 3000, **ohne Anmeldung**, nur im

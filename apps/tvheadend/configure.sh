@@ -3,7 +3,8 @@
 # Configures a Tvheadend container created by the community script: external
 # XMLTV guide with season/episode, recording layout for Jellyfin and commercial
 # detection (optionally cutting). Tuners and channels are set up with the
-# wizard of Tvheadend.
+# wizard of Tvheadend. Each tuner gets its own IP address, as the FritzBox
+# serves only one stream per address.
 # Run on the Proxmox host (or inside the container), see README.md:
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/tvheadend/configure.sh)"
 
@@ -64,6 +65,26 @@ ensure_mount() {
   pct reboot "$id"
 }
 
+# ensure_interfaces <id> <count>: adds network cards with their own DHCP
+# address until the container has <count> of them.
+ensure_interfaces() {
+  local id="$1" wanted="$2" config present template index
+  config="$(pct config "$id")"
+  present="$(grep -c '^net[0-9]*:' <<<"$config" || true)"
+  ((present < wanted)) || return 0
+  # Same bridge, VLAN and firewall setting as the first card.
+  template="$(sed -n 's/^net0: //p' <<<"$config" | tr ',' '\n' |
+    grep -E '^(bridge|tag|firewall|mtu|type)=' | paste -sd, -)"
+  [[ "$template" == *bridge=* ]] || host_fail "Container ${id} has no network card net0 on a bridge."
+  for ((index = 1; present < wanted; index++)); do
+    ! grep -q "^net${index}:" <<<"$config" || continue
+    host_log "Adding network card eth${index} to container ${id}"
+    pct set "$id" "-net${index}" "name=eth${index},${template},ip=dhcp"
+    present=$((present + 1))
+  done
+  pct reboot "$id"
+}
+
 # run_inside <id> <app> [NAME=value ...]
 run_inside() {
   local id="$1" app="$2"
@@ -90,6 +111,11 @@ run_on_host() {
     ensure_mount "$id" "$RECORDINGS_HOST_DIR" "${RECORDINGS_DIR:-/var/lib/tvheadend/recordings}"
     ensure_running "$id"
   fi
+
+  local tuners="${TUNERS:-4}"
+  [[ "$tuners" =~ ^[1-8]$ ]] || host_fail "TUNERS must be 1 to 8."
+  ensure_interfaces "$id" "$tuners"
+  ensure_running "$id"
 
   docker="${EPG_CTID:-$(container_id epg)}"
   if [[ -z "${EPG_URL+set}" && -n "$docker" ]]; then
@@ -335,6 +361,101 @@ configure_recorder() {
   }')"
 }
 
+setup_tuner_addresses() {
+  log "Giving every tuner its own IP address"
+  cat >/usr/local/bin/tvheadend-tuner-addresses <<'EOF'
+#!/usr/bin/env bash
+# The FritzBox serves only one stream per IP address. Binds every SAT>IP tuner
+# to its own network card; tuners without an address are disabled.
+set -euo pipefail
+
+credentials="${TVH_CREDENTIALS:-/root/tvheadend.creds}"
+user="${TVH_USER:-$(sed -n 's/^Username: //p' "$credentials")}"
+password="${TVH_PASSWORD:-$(sed -n 's/^Password: //p' "$credentials")}"
+
+api() {
+  local path="$1"
+  shift
+  curl -fsS --anyauth -K <(printf 'user = "%s:%s"\n' "$user" "$password") \
+    "${TVH_URL:-http://localhost:9981}/api/${path}" "$@"
+}
+
+mapfile -t links < <(ip -4 -o addr show scope global | awk '$2 ~ /^eth/ { print $2, $4 }' | sort -V)
+((${#links[@]})) || { echo "No network address found" >&2; exit 1; }
+
+# Answer and send on the card which owns the address.
+if ((${#links[@]} > 1)); then
+  sysctl -qw net.ipv4.conf.all.arp_ignore=1 net.ipv4.conf.all.arp_announce=2 \
+    net.ipv4.conf.all.rp_filter=2 || echo "WARNING: Could not set ARP options" >&2
+  table=100
+  for link in "${links[@]}"; do
+    read -r interface address <<<"$link"
+    table=$((table + 1))
+    subnet="$(ip -4 route show dev "$interface" scope link | awk 'NR == 1 { print $1 }')"
+    ip route replace "$subnet" dev "$interface" src "${address%/*}" table "$table"
+    while ip rule del table "$table" 2>/dev/null; do :; done
+    ip rule add from "${address%/*}" table "$table"
+  done
+fi
+
+api serverinfo >/dev/null
+# The request fails as long as no SAT>IP tuner has been found.
+tuners="$(api 'idnode/load?class=satip_frontend' 2>/dev/null |
+  jq -c '[.entries[] | (.params | map({(.id): .value}) | add) as $value |
+    {uuid, number: $value.fe_number, networks: ($value.networks // [])}] | sort_by(.number)')" || tuners='[]'
+[[ "$tuners" != '[]' ]] || { echo "No SAT>IP tuners yet, run the Tvheadend wizard"; exit 0; }
+
+# A tuner which was never assigned gets the network of the others.
+networks="$(jq -c 'map(.networks | select(length > 0))[0] // []' <<<"$tuners")"
+index=0
+while read -r tuner; do
+  address=""
+  if ((index < ${#links[@]})); then
+    address="${links[index]#* }"
+    address="${address%/*}"
+  fi
+  node="$(jq -c --arg address "$address" --argjson networks "$networks" '
+    if $address == "" then {uuid, enabled: false}
+    else {uuid, enabled: true, tunerbindaddr: $address} +
+      (if .networks == [] then {networks: $networks} else {} end)
+    end' <<<"$tuner")"
+  api idnode/save --data-urlencode "node=${node}" >/dev/null
+  echo "Tuner $((index + 1)): ${address:-disabled, no address left}"
+  index=$((index + 1))
+done < <(jq -c '.[]' <<<"$tuners")
+EOF
+  chmod 755 /usr/local/bin/tvheadend-tuner-addresses
+
+  cat >/etc/systemd/system/tvheadend-tuner-addresses.service <<'EOF'
+[Unit]
+Description=Bind every SAT>IP tuner to its own IP address
+After=tvheadend.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/tvheadend-tuner-addresses
+EOF
+  # Repeated because DHCP may hand out other addresses.
+  cat >/etc/systemd/system/tvheadend-tuner-addresses.timer <<'EOF'
+[Unit]
+Description=Keep the tuner addresses of Tvheadend up to date
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target
+EOF
+  systemctl daemon-reload
+  systemctl enable -q tvheadend-tuner-addresses.timer
+  systemctl restart tvheadend-tuner-addresses.timer
+  TVH_USER="$TVH_USER" TVH_PASSWORD="$TVH_PASSWORD" TVH_URL="$TVH_URL" \
+    /usr/local/bin/tvheadend-tuner-addresses ||
+    echo "WARNING: Tuner addresses not set, see: journalctl -u tvheadend-tuner-addresses" >&2
+}
+
 setup_guide() {
   if [[ -z "$EPG_URL" ]]; then
     log "No EPG_URL given, keeping the guide from the cable signal"
@@ -422,6 +543,7 @@ main() {
   setup_recordings_dir
   install_postprocessor
   configure_recorder
+  setup_tuner_addresses
   setup_guide
 
   log "Done. Web interface: port 9981, login: cat ${TVH_CREDENTIALS}"
