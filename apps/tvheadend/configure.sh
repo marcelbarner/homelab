@@ -86,7 +86,7 @@ run_on_host() {
   ensure_running "$id"
   # Recordings stay on the container disk unless a host directory is given.
   if [[ -n "${RECORDINGS_HOST_DIR:-}" ]]; then
-    ensure_mount "$id" "$RECORDINGS_HOST_DIR" "${RECORDINGS_DIR:-/mnt/recordings}"
+    ensure_mount "$id" "$RECORDINGS_HOST_DIR" "${RECORDINGS_DIR:-/var/lib/tvheadend/recordings}"
     ensure_running "$id"
   fi
 
@@ -135,7 +135,7 @@ done
 FRITZBOX_HOST="${FRITZBOX_HOST:-fritz.box}"
 PLAYLISTS="${PLAYLISTS:-tvhd tvsd}"
 EPG_URL="${EPG_URL:-}"
-RECORDINGS_DIR="${RECORDINGS_DIR:-/mnt/recordings}"
+RECORDINGS_DIR="${RECORDINGS_DIR:-/var/lib/tvheadend/recordings}"
 AD_MODE="${AD_MODE:-cut-keep}"
 # Public broadcasters show no commercial breaks, so there is nothing to detect.
 DEFAULT_SKIP_CHANNELS='^(Das Erste|ZDF|arte|3sat|phoenix|KiKA|ONE HD|tagesschau24|ARD|MDR|WDR|NDR|BR |rbb|SWR|SR |hr-|Radio Bremen)'

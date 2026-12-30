@@ -87,7 +87,7 @@ gespeichert und gelten beim nächsten Aufruf weiter.
 | `FRITZBOX_HOST` | `fritz.box` | IP oder Name der FritzBox |
 | `PLAYLISTS` | `tvhd tvsd` | Senderlisten der FritzBox |
 | `EPG_URL` | vom Container `epg` | XMLTV-Adresse; ohne bleibt nur der Programmführer aus dem Kabel |
-| `RECORDINGS_DIR` | `/mnt/recordings` | Ablage im Container |
+| `RECORDINGS_DIR` | `/var/lib/tvheadend/recordings` | Ablage im Container |
 | `AD_MODE` | `cut-keep` | siehe [Werbung](#werbung) |
 | `SKIP_CHANNELS` | öffentlich-rechtliche Sender | Regex auf den Sendernamen, diese werden nicht bearbeitet |
 | `MAX_CUT_PERCENT` | `40` | Würde mehr entfernt, wird nur markiert |
@@ -98,12 +98,12 @@ Nur für den Aufruf selbst: `TVH_USER` und `TVH_PASSWORD` (Default: aus
 ## Aufnahmen
 
 ```text
-/mnt/recordings/tv/<Serie>/<Serie>-S03E14-<Folgentitel>.ts
-/mnt/recordings/originals/                                   # nur bei cut-keep
+/var/lib/tvheadend/recordings/tv/<Serie>/<Serie>-S03E14-<Folgentitel>.ts
+/var/lib/tvheadend/recordings/originals/                                   # nur bei cut-keep
 ```
 
 Staffel und Folge stehen nur im Namen, wenn der Programmführer sie liefert. In
-Jellyfin später `/mnt/recordings/tv` als Bibliothek einbinden, nicht den
+Jellyfin später `/var/lib/tvheadend/recordings/tv` als Bibliothek einbinden, nicht den
 übergeordneten Ordner. Filme liegen dort ebenfalls, je in einem eigenen Ordner.
 
 ## Werbung
@@ -132,7 +132,7 @@ bildgenau. Feinjustage in `/etc/comskip/comskip.ini`, Protokoll in
 Eine Aufnahme nachträglich bearbeiten:
 
 ```bash
-su hts -s /bin/bash -c '/usr/local/bin/tvheadend-postprocess "/mnt/recordings/tv/<Serie>/<Datei>.ts"'
+su hts -s /bin/bash -c '/usr/local/bin/tvheadend-postprocess "/var/lib/tvheadend/recordings/tv/<Serie>/<Datei>.ts"'
 ```
 
 ## Was verändert wird
