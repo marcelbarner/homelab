@@ -1,9 +1,11 @@
 # Komodo
 
 [Komodo](https://komo.do/) als zentrale Oberfläche für alle Docker-Server, in
-einem eigenen LXC-Container. Installiert mit dem
-[Community Script](https://github.com/community-scripts/ProxmoxVE/blob/main/ct/komodo.sh)
-und danach mit `configure.sh` ergänzt um:
+einem eigenen LXC-Container. Installiert mit dem Community Script für
+[Docker](https://github.com/community-scripts/ProxmoxVE/blob/main/ct/docker.sh)
+und dem
+[Komodo-Addon](https://github.com/community-scripts/ProxmoxVE/blob/main/tools/addon/komodo.sh),
+danach mit `configure.sh` ergänzt um:
 
 - nächtliche Datenbanksicherung, auf Wunsch auf einen Ordner des Hosts
 - keine Selbstregistrierung neuer Benutzer
@@ -20,14 +22,29 @@ angebundenen Server.
 - Proxmox VE mit Internetzugang
 - feste IP für den Container (Router oder statisch), die Server melden sich dort
 
-## 1. Container anlegen (Proxmox-Host)
+## 1. Container anlegen und Komodo installieren
+
+Auf dem Proxmox-Host einen Docker-Container anlegen:
 
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/komodo.sh)"
+var_disk=10 bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/docker.sh)"
 ```
 
-Bei der Frage nach der Datenbank `MongoDB` wählen. MongoDB braucht eine CPU mit
-AVX, sonst `FerretDB`.
+Unter „Advanced“ den Hostnamen **`komodo`** setzen, daran erkennt `configure.sh`
+den Container. Den Docker-TCP-Socket nicht freigeben (`n`).
+
+Dann im Container (`pct enter <ctid>`, die ID zeigt `pct list`) das Addon
+ausführen:
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/tools/addon/komodo.sh)"
+```
+
+Die Installation mit `y` bestätigen und `MongoDB` wählen. MongoDB braucht eine
+CPU mit AVX, sonst `FerretDB`. Mit `exit` zurück auf den Host.
+
+`ct/komodo.sh` der Community Scripts kann nicht mehr neu installieren, nur noch
+alte Container aktualisieren.
 
 ## 2. Konfigurieren (Proxmox-Host)
 
@@ -88,7 +105,8 @@ mit Proxmox sichern.
 
 ## Updates
 
-- Komodo: im Container `update` ausführen (Community Script).
+- Komodo: im Container das Addon-Script erneut ausführen und das Update
+  bestätigen.
 - Images der Stacks: Komodo zeigt verfügbare Updates an, eingespielt werden sie
   erst mit „Redeploy“.
 
