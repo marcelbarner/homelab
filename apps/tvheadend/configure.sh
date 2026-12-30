@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 #
-# Configures a Tvheadend container created by the community script:
-# FritzBox Cable as tuner, external XMLTV guide with season/episode, recording
-# layout for Jellyfin and commercial detection (optionally cutting).
+# Configures a Tvheadend container created by the community script: external
+# XMLTV guide with season/episode, recording layout for Jellyfin and commercial
+# detection (optionally cutting). Tuners and channels are set up with the
+# wizard of Tvheadend.
 # Run on the Proxmox host (or inside the container), see README.md:
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/tvheadend/configure.sh)"
 
@@ -107,8 +108,8 @@ run_on_host() {
   fi
 
   local -a variables
-  mapfile -d '' variables < <(forwarded FRITZBOX_HOST PLAYLISTS EPG_URL RECORDINGS_DIR AD_MODE SKIP_CHANNELS \
-    MAX_CUT_PERCENT TVH_USER TVH_PASSWORD SCAN_TIMEOUT)
+  mapfile -d '' variables < <(forwarded EPG_URL RECORDINGS_DIR AD_MODE SKIP_CHANNELS \
+    MAX_CUT_PERCENT TVH_USER TVH_PASSWORD)
   run_inside "$id" tvheadend "${variables[@]}"
   host_log "Tvheadend: http://$(container_ip "$id"):9981, login: pct exec ${id} -- cat /root/tvheadend.creds"
 }
@@ -119,7 +120,7 @@ if command -v pct >/dev/null 2>&1; then
 fi
 
 SETTINGS_FILE="${SETTINGS_FILE:-/etc/tvheadend-homelab.conf}"
-SETTINGS=(FRITZBOX_HOST PLAYLISTS EPG_URL RECORDINGS_DIR AD_MODE SKIP_CHANNELS MAX_CUT_PERCENT)
+SETTINGS=(EPG_URL RECORDINGS_DIR AD_MODE SKIP_CHANNELS MAX_CUT_PERCENT)
 
 # Values from the environment win over the ones saved by an earlier run.
 declare -A from_environment=()
@@ -132,8 +133,6 @@ for name in "${!from_environment[@]}"; do
   printf -v "$name" '%s' "${from_environment[$name]}"
 done
 
-FRITZBOX_HOST="${FRITZBOX_HOST:-fritz.box}"
-PLAYLISTS="${PLAYLISTS:-tvhd tvsd}"
 EPG_URL="${EPG_URL:-}"
 RECORDINGS_DIR="${RECORDINGS_DIR:-/var/lib/tvheadend/recordings}"
 AD_MODE="${AD_MODE:-cut-keep}"
@@ -144,7 +143,6 @@ MAX_CUT_PERCENT="${MAX_CUT_PERCENT:-40}"
 
 TVH_URL="${TVH_URL:-http://localhost:9981}"
 TVH_CREDENTIALS="${TVH_CREDENTIALS:-/root/tvheadend.creds}"
-SCAN_TIMEOUT="${SCAN_TIMEOUT:-900}"
 
 CURRENT_STEP="Checking prerequisites"
 
@@ -337,51 +335,6 @@ configure_recorder() {
   }')"
 }
 
-setup_tuner() {
-  local playlist name url
-  for playlist in $PLAYLISTS; do
-    name="FritzBox ${playlist}"
-    url="http://${FRITZBOX_HOST}/dvb/m3u/${playlist}.m3u"
-    curl -fsS -m 30 "$url" | grep -q '^#EXTINF' ||
-      fail "No channel list at ${url}. Enable TV streaming in the FritzBox and run its channel scan."
-
-    if api 'mpegts/network/grid?limit=999' | jq -e --arg name "$name" 'any(.entries[]; .networkname == $name)' >/dev/null; then
-      log "Network '${name}' exists already"
-      continue
-    fi
-    log "Adding network '${name}'"
-    # The FritzBox Cable has four tuners.
-    api mpegts/network/create --data-urlencode class=iptv_auto_network \
-      --data-urlencode "conf=$(jq -n --arg name "$name" --arg url "$url" \
-        '{networkname: $name, url: $url, max_streams: 4}')" >/dev/null
-  done
-}
-
-map_channels() {
-  log "Waiting for the channel scan (up to ${SCAN_TIMEOUT}s)"
-  local deadline=$((SECONDS + SCAN_TIMEOUT))
-  sleep 10
-  until api 'mpegts/network/grid?limit=999' | jq -e '[.entries[] | .scanq_length] | add == 0' >/dev/null; do
-    ((SECONDS < deadline)) || { echo "WARNING: Scan still running, run this script again later." >&2; break; }
-    sleep 10
-  done
-
-  local services
-  services="$(api 'mpegts/service/grid?limit=999' |
-    jq -c '[.entries[] | select((.channel // []) | length == 0) | .uuid]')"
-  if [[ "$services" == "[]" ]]; then
-    log "No new channels to map"
-    return
-  fi
-  log "Mapping $(jq length <<<"$services") channels"
-  api service/mapper/save --data-urlencode "node=$(jq -n --argjson services "$services" '{
-    services: $services,
-    encrypted: false,
-    merge_same_name: false,
-    check_availability: false
-  }')" >/dev/null
-}
-
 setup_guide() {
   if [[ -z "$EPG_URL" ]]; then
     log "No EPG_URL given, keeping the guide from the cable signal"
@@ -456,7 +409,6 @@ main() {
   [[ "$EUID" -eq 0 ]] || fail "Run this script as root."
   command -v tvheadend >/dev/null ||
     fail "No Tvheadend found. Run this inside the container, not on the Proxmox host."
-  [[ "$FRITZBOX_HOST" =~ ^[A-Za-z0-9._-]+$ ]] || fail "Invalid FRITZBOX_HOST."
   [[ "$RECORDINGS_DIR" == /* ]] || fail "RECORDINGS_DIR must be an absolute path."
   [[ "$AD_MODE" =~ ^(off|mark|cut-keep|cut)$ ]] || fail "AD_MODE must be off, mark, cut-keep or cut."
   [[ "$MAX_CUT_PERCENT" =~ ^[0-9]{1,2}$ ]] || fail "MAX_CUT_PERCENT must be 0 to 99."
@@ -469,8 +421,6 @@ main() {
   setup_recordings_dir
   install_postprocessor
   configure_recorder
-  setup_tuner
-  map_channels
   setup_guide
 
   log "Done. Web interface: port 9981, login: cat ${TVH_CREDENTIALS}"

@@ -5,7 +5,6 @@ installiert mit dem
 [Community Script](https://github.com/community-scripts/ProxmoxVE/blob/main/ct/tvheadend.sh)
 und danach mit `configure.sh` ergänzt um:
 
-- FritzBox Cable als Tuner (Senderlisten HD und SD, vier Tuner)
 - kostenlosen Programmführer mit Staffel- und Folgennummern
 - Aufnahmen auf der Container-Disk, benannt für Jellyfin
 - Werbeerkennung mit [Comskip](https://github.com/erikkaashoek/Comskip), auf
@@ -38,7 +37,7 @@ Doppelte). Später vergrößern: `pct resize <ctid> rootfs +100G`.
 
 **Mit dem Container werden auch die Aufnahmen gelöscht.**
 
-Wer sie lieber in einem Ordner des Hosts hat, setzt in Schritt 4
+Wer sie lieber in einem Ordner des Hosts hat, setzt in Schritt 5
 `RECORDINGS_HOST_DIR=/pfad`; Ordner und Mount legt das Script an.
 
 ## 3. Programmführer starten
@@ -58,21 +57,27 @@ Element muss **exakt** dem Sendernamen in Tvheadend entsprechen. Weitere
 [Senderliste](https://github.com/iptv-org/epg/blob/master/sites/web.magentatv.de/web.magentatv.de.channels.xml).
 Änderungen committen und in Komodo den Stack neu ausrollen.
 
-## 4. Konfigurieren (Proxmox-Host)
+## 4. Wizard von Tvheadend (Tuner und Sender)
+
+`http://<container-ip>:9981` öffnen, Login:
+`pct exec <ctid> -- cat /root/tvheadend.creds`. Der Wizard findet die FritzBox als
+vier SAT>IP-Tuner (DVB-C). Allen dasselbe DVB-C-Netzwerk zuweisen, den
+Suchlauf abwarten und die gefundenen Dienste als Sender anlegen.
+
+Der Programmführer wird über den Sendernamen zugeordnet: Die Namen in
+`epg/channels.xml` müssen denen aus dem Suchlauf entsprechen.
+
+## 5. Konfigurieren (Proxmox-Host)
 
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/marcelbarner/homelab/main/apps/tvheadend/configure.sh)"
 ```
 
 Das Script findet den Container `tvheadend`, nimmt die Adresse des Programmführers vom Container `epg` und wartet, bis er
-liefert. Bei Bedarf voranstellen, z. B. `FRITZBOX_HOST=<fritzbox-ip>`.
+liefert.
 
-Der Sendersuchlauf dauert einige Minuten. Meldet das Script, dass er noch läuft,
-später erneut ausführen.
-
-Danach die Weboberfläche auf `http://<container-ip>:9981` öffnen, Zugangsdaten:
-`pct exec <ctid> -- cat /root/tvheadend.creds`. Aufnahmen planst du im Reiter „Electronic Program
-Guide“, ganze Serien mit „Autorec“.
+Aufnahmen planst du in der Weboberfläche im Reiter „Electronic Program Guide“,
+ganze Serien mit „Autorec“.
 
 ## Parameter
 
@@ -84,8 +89,6 @@ gespeichert und gelten beim nächsten Aufruf weiter.
 | `CTID` | Container `tvheadend` | ID des Containers (nur auf dem Host) |
 | `RECORDINGS_HOST_DIR` | leer | Aufnahmen in diesen Host-Ordner statt auf die Container-Disk |
 | `EPG_CTID` | Container `epg` | dort läuft der Programmführer |
-| `FRITZBOX_HOST` | `fritz.box` | IP oder Name der FritzBox |
-| `PLAYLISTS` | `tvhd tvsd` | Senderlisten der FritzBox |
 | `EPG_URL` | vom Container `epg` | XMLTV-Adresse; ohne bleibt nur der Programmführer aus dem Kabel |
 | `RECORDINGS_DIR` | `/var/lib/tvheadend/recordings` | Ablage im Container |
 | `AD_MODE` | `cut-keep` | siehe [Werbung](#werbung) |
@@ -93,7 +96,7 @@ gespeichert und gelten beim nächsten Aufruf weiter.
 | `MAX_CUT_PERCENT` | `40` | Würde mehr entfernt, wird nur markiert |
 
 Nur für den Aufruf selbst: `TVH_USER` und `TVH_PASSWORD` (Default: aus
-`/root/tvheadend.creds`), `SCAN_TIMEOUT` (`900` Sekunden).
+`/root/tvheadend.creds`).
 
 ## Aufnahmen
 
@@ -140,8 +143,7 @@ su hts -s /bin/bash -c '/usr/local/bin/tvheadend-postprocess "/var/lib/tvheadend
 Im Tvheadend-Container:
 
 - Pakete `comskip`, `ffmpeg`, `jq`, `socat`, `curl`
-- in Tvheadend: Netzwerke „FritzBox tvhd“ und „FritzBox tvsd“, Sender aus allen
-  gefundenen Diensten ohne Sender, Standard-Aufnahmeprofil (Ablage, Dateiname,
+- in Tvheadend: Standard-Aufnahmeprofil (Ablage, Dateiname,
   Format „pass“, Nachbearbeitung), externes XMLTV-Modul
 - `/etc/tvheadend-homelab.conf`, `/etc/comskip/comskip.ini` (wird nicht
   überschrieben)
