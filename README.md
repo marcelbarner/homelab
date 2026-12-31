@@ -20,6 +20,7 @@ Proxmox-Host. Ordner, Mounts, Adressen und Schlüssel erledigt es selbst.
 | --- | --- |
 | [Paperless-ngx](apps/paperless-ngx/README.md) | Scanner-Freigabe (SMB), deutsche OCR, eindeutige Dateinamen, nächtlicher Export, Umzug alter Instanzen |
 | [Tvheadend](apps/tvheadend/README.md) | FritzBox Cable als Tuner, Programmführer mit Staffel/Folge, Aufnahmen für Jellyfin, Werbung erkennen und schneiden |
+| [Jellyfin](apps/jellyfin/README.md) | Aufnahmen aus Tvheadend als Serien- und Filmbibliothek, nur lesend über SSHFS |
 | [Komodo](apps/komodo/README.md) | Zentrale Docker-Oberfläche: Onboarding-Schlüssel, Stacks aus diesem Repo |
 | [Docker-Server](apps/docker/README.md) | Automatische Anbindung an Komodo |
 
