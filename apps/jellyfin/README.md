@@ -50,8 +50,9 @@ DHCP-Zuweisung setzen, sonst nach einem Wechsel das Script erneut ausführen.
 ## Was verändert wird
 
 - Jellyfin-Container: Feature `fuse=1`, Pakete `sshfs` und `jq`, Schlüssel in
-  `/etc/jellyfin-homelab`, eine Zeile in `/etc/fstab` (`/media/recordings`), die
-  Bibliotheken und ein stündlicher Bibliotheksscan
+  `/etc/jellyfin-homelab`, eine Zeile in `/etc/fstab` (`/media/recordings`),
+  `jellyfin-recordings.service` und `.timer` (mountet jede Minute erneut, falls
+  nötig), die Bibliotheken und ein stündlicher Bibliotheksscan
 - Tvheadend-Container: Benutzer `media-reader` ohne Passwort, nur mit diesem
   Schlüssel und nur für lesenden Dateizugriff (SFTP), Dienst `ssh` aktiviert,
   Ordner `tv/tvshows` und `tv/tvmovies`

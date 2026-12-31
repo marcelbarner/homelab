@@ -165,18 +165,43 @@ setup_mount() {
   log "Mounting the recordings from ${TVH_IP} to ${MOUNT_DIR}"
   echo "${TVH_IP} ${TVH_HOSTKEY}" >"${KEY_DIR}/known_hosts"
   mkdir -p "$MOUNT_DIR"
+  systemctl stop media-recordings.mount 2>/dev/null || true
   umount -l "$MOUNT_DIR" 2>/dev/null || true
 
-  local options="ro,_netdev,allow_other,reconnect,ServerAliveInterval=15,ServerAliveCountMax=3"
+  local options="ro,_netdev,nofail,allow_other,reconnect,ServerAliveInterval=15,ServerAliveCountMax=3"
   options+=",IdentityFile=${KEY_DIR}/id_ed25519,UserKnownHostsFile=${KEY_DIR}/known_hosts"
-  options+=",StrictHostKeyChecking=yes,x-systemd.automount"
+  options+=",StrictHostKeyChecking=yes"
   sed -i "\# ${MOUNT_DIR} #d" /etc/fstab
   echo "${READER}@${TVH_IP}:${TVH_DIR} ${MOUNT_DIR} fuse.sshfs ${options} 0 0" >>/etc/fstab
-  systemctl daemon-reload
-  systemctl restart media-recordings.automount
 
-  ls "${MOUNT_DIR}/tvshows" "${MOUNT_DIR}/tvmovies" >/dev/null ||
+  # Containers cannot use systemd automounts, so a timer retries the mount for
+  # as long as the Tvheadend container is not up yet.
+  cat >/etc/systemd/system/jellyfin-recordings.service <<'EOF'
+[Unit]
+Description=Mount the Tvheadend recordings
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl start media-recordings.mount
+EOF
+  cat >/etc/systemd/system/jellyfin-recordings.timer <<'EOF'
+[Unit]
+Description=Retry to mount the Tvheadend recordings
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+
+[Install]
+WantedBy=timers.target
+EOF
+  systemctl daemon-reload
+  if ! systemctl start media-recordings.mount ||
+    ! ls "${MOUNT_DIR}/tvshows" "${MOUNT_DIR}/tvmovies" >/dev/null; then
     fail "Cannot read ${MOUNT_DIR}, see: journalctl -u media-recordings.mount"
+  fi
+  systemctl enable -q jellyfin-recordings.timer
+  systemctl restart jellyfin-recordings.timer
 }
 
 # jellyfin <path> [curl arguments]
